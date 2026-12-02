@@ -245,7 +245,7 @@ export default function ViewHousekeeping({ resource }) {
                                       <span style={g.bin === "output" ? finishedBinStyle : doneBinStyle}>{g.bin === "output" ? "output · finished" : "done"}</span>
                                     </button>
                                     {g.skip && (
-                                      <span style={skipStyle} title={g.skip.kind === "kept" ? `Keep list in ${g.skip.config}` : `A move_files step on ${g.skip.by} reads this bin`}>
+                                      <span style={skipStyle} title={g.skip.kind === "kept" ? `Keep list in ${g.skip.config}` : `${g.skip.by}'s conveyor takes from this bin`}>
                                         {g.skip.kind === "kept" ? "🔒 kept" : `⇢ ${g.skip.target}`}
                                       </span>
                                     )}

@@ -9,7 +9,7 @@ control-room's Failures and Housekeeping tabs do what `al-control workpieces err
 | Error key | `src/utils/failures.js` `errorKey` | `failures.rs` `error_key` (scanner; no regex crate, and the path rule needs a lookbehind) | its test vectors; `cargo test -- --ignored error_key_parity` runs `errorKey` with node over every real failure (322 identical, 2026-10-10) |
 | Orphaned failures (failed folder, no `pointer.json`) | probe `state.orphans`; `count` adds to FAILED; `errors` lists | `local.rs` scan; rail failed counts; Failures group; failed bin rows | `probe_parity` compares `orphans` |
 | Clearable | `done` anywhere, terminal `output` | `housekeeping.rs` `clearable_bins` | `plan_every_host` totals = `clear --bin done/finished` dry runs on every real factory |
-| Skipped | config `keep`; `move_files` `source_bin` (first two segments) | `skip_for`, `drained_bins` | unit tests |
+| Skipped | config `keep`; a station's `conveyor.from` bins (first two segments) | `skip_for`, `drained_bins` | unit tests |
 | Age | probe `ages`: later of folder and `log.jsonl` mtime | `Source::ages` (local port) | unit tests both sides |
 | Delete guard | probe `remove`: temp/stations, done/output, not kept, has pointer.json, all-or-nothing | `local.rs` `remove_workpieces`; remotely the same probe | unit tests; `remote_clear_scratch` |
 

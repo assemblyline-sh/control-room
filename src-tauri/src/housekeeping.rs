@@ -4,8 +4,8 @@
 //
 //   plan_clear        picks: `done` anywhere, a terminal station's `output`;
 //                     skips the factory's config `keep` bins and bins a
-//                     conveyor drains (`conveyor.from`, or a `lib-factory:move_files`
-//                     step); applies the age filter.
+//                     conveyor drains (a station's `conveyor.from`); applies the age
+//                     filter.
 //   clear_workpieces  re-plans from fresh state and refuses any dir that isn't
 //                     clearable now — JS input is never trusted — then the
 //                     source re-checks on its own where the delete happens
@@ -49,7 +49,7 @@ pub struct Filter {
 pub enum Skip {
     /// In the factory's `keep` list in the central config.
     Kept { config: String },
-    /// A conveyor step moves this bin's workpieces on.
+    /// A station's conveyor (`conveyor.from`) moves this bin's workpieces on.
     Drained { by: String, target: String },
 }
 
@@ -144,11 +144,9 @@ fn scope_factory(s: &Scope) -> Option<&String> {
 }
 
 /// `STATION/BIN` → (station whose conveyor drains it, where to), for every bin a
-/// conveyor drains: a station's `conveyor.from` (one bin or a list, into its
-/// `input`), or a `lib-factory:move_files` step with one move (`source_bin`,
-/// `target_bin`) or a `moves` array of them, as al-control's
-/// `src/utils/conveyors.js`. A source bin may name a sub-bin; it's matched on
-/// its first two segments.
+/// station's `conveyor.from` names (one bin or a list, into its `input`), as
+/// al-control's `src/utils/conveyors.js`. A source bin may name a sub-bin; it's
+/// matched on its first two segments.
 fn drained_bins(state: &RawState) -> HashMap<String, (String, String)> {
     let mut out = HashMap::new();
     let key_of = |bin: &str| bin.split('/').take(2).collect::<Vec<_>>().join("/");
@@ -161,22 +159,6 @@ fn drained_bins(state: &RawState) -> HashMap<String, (String, String)> {
         };
         for b in from_bins {
             out.insert(key_of(b), (owner.to_string(), format!("{owner}/input")));
-        }
-        for step in s.data.get("steps").and_then(|v| v.as_array()).into_iter().flatten() {
-            if step.get("slug").and_then(|v| v.as_str()) != Some("lib-factory:move_files") {
-                continue;
-            }
-            let Some(config) = step.get("config") else { continue };
-            let moves = match config.get("moves").and_then(|v| v.as_array()) {
-                Some(moves) => moves.iter().collect::<Vec<_>>(),
-                None => vec![config],
-            };
-            for m in moves {
-                let Some(source_bin) = m.get("source_bin").and_then(|v| v.as_str()) else { continue };
-                let key = key_of(source_bin);
-                let target = m.get("target_bin").and_then(|v| v.as_str()).unwrap_or("?");
-                out.insert(key, (owner.to_string(), target.to_string()));
-            }
         }
     }
     out
@@ -379,30 +361,17 @@ mod tests {
         wp(&root, "VM1/done/wp-0");
         std::fs::write(
             root.join(".orchestrator/stations/VM1__a.json"),
-            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"steps":[{"slug":"lib-factory:move_files","config":{"source_bin":"VM2/output/inv","target_bin":"X1/input"}}]}"#,
+            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"conveyor":{"from":"VM2/output/inv"},"steps":[]}"#,
         )
         .unwrap();
         let w = entry(&root, &["VM1/done"]);
         let g = plan(&root, &w, &[Scope::Host], &BOTH);
         assert!(matches!(g[0].skip, Some(Skip::Kept { .. })) && g[0].dirs.is_empty() && g[0].count == 1);
-        assert_eq!(g[1].skip, Some(Skip::Drained { by: "VM1".into(), target: "X1/input".into() }));
+        assert_eq!(g[1].skip, Some(Skip::Drained { by: "VM1".into(), target: "VM1/input".into() }));
 
         let (state, lines) = local_source(&root).floor().unwrap();
         let allowed = clearable_dirs(&state, &lines, &w);
         assert!(allowed.is_empty());
-    }
-
-    #[test]
-    fn every_bin_in_a_moves_array_is_drained() {
-        let root = make_factory();
-        std::fs::write(
-            root.join(".orchestrator/stations/VM1__a.json"),
-            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"steps":[{"slug":"lib-factory:move_files","config":{"moves":[{"source_bin":"VM2/output","target_bin":"X1/input"},{"source_bin":"VM1/done/ok","target_bin":"X2/input"}]}}]}"#,
-        )
-        .unwrap();
-        let drained = drained_bins(&local_source(&root).state().unwrap());
-        assert_eq!(drained.get("VM2/output"), Some(&("VM1".to_string(), "X1/input".to_string())));
-        assert_eq!(drained.get("VM1/done"), Some(&("VM1".to_string(), "X2/input".to_string())));
     }
 
     #[test]

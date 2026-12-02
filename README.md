@@ -20,7 +20,7 @@ is safe to delete.
   `al-control workpieces errors`), including failed folders with no `pointer.json`.
 - **Housekeeping:** clear done and finished workpieces by host, factory, line, bin or workpiece.
   Every clear is a dry run first, and it only ever deletes from `done` bins and a line's terminal
-  `output`, never a bin the factory keeps or a bin a conveyor (`lib-factory:move_files`) drains.
+  `output`, never a bin the factory keeps or a bin a station's conveyor (`conveyor.from`) drains.
 - **Retry:** drag a failed or done workpiece back to its station's `input`.
 - **Factory sessions:** pm2 start, stop and a live log tail.
 - **Terminal:** a shell in a factory or workpiece folder, local or over `ssh`.
