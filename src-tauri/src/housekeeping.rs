@@ -4,7 +4,8 @@
 //
 //   plan_clear        picks: `done` anywhere, a terminal station's `output`;
 //                     skips the factory's config `keep` bins and bins a
-//                     `lib-factory:move_files` step drains; applies the age filter.
+//                     conveyor drains (`conveyor.from`, or a `lib-factory:move_files`
+//                     step); applies the age filter.
 //   clear_workpieces  re-plans from fresh state and refuses any dir that isn't
 //                     clearable now — JS input is never trusted — then the
 //                     source re-checks on its own where the delete happens
@@ -142,15 +143,25 @@ fn scope_factory(s: &Scope) -> Option<&String> {
     }
 }
 
-/// `STATION/BIN` → (station whose step drains it, where to), for every bin a
-/// `lib-factory:move_files` conveyor drains. The step takes one move
-/// (`source_bin`, `target_bin`) or a `moves` array of them, as al-control's
-/// `src/utils/conveyors.js`. A source_bin may name a sub-bin; it's matched on
+/// `STATION/BIN` → (station whose conveyor drains it, where to), for every bin a
+/// conveyor drains: a station's `conveyor.from` (one bin or a list, into its
+/// `input`), or a `lib-factory:move_files` step with one move (`source_bin`,
+/// `target_bin`) or a `moves` array of them, as al-control's
+/// `src/utils/conveyors.js`. A source bin may name a sub-bin; it's matched on
 /// its first two segments.
 fn drained_bins(state: &RawState) -> HashMap<String, (String, String)> {
     let mut out = HashMap::new();
+    let key_of = |bin: &str| bin.split('/').take(2).collect::<Vec<_>>().join("/");
     for s in &state.stations {
         let owner = s.data.get("short_code").or_else(|| s.data.get("id")).and_then(|v| v.as_str()).unwrap_or("?");
+        let from_bins: Vec<&str> = match s.data.get("conveyor").and_then(|c| c.get("from")) {
+            Some(serde_json::Value::String(b)) => vec![b.as_str()],
+            Some(serde_json::Value::Array(bins)) => bins.iter().filter_map(|v| v.as_str()).collect(),
+            _ => vec![],
+        };
+        for b in from_bins {
+            out.insert(key_of(b), (owner.to_string(), format!("{owner}/input")));
+        }
         for step in s.data.get("steps").and_then(|v| v.as_array()).into_iter().flatten() {
             if step.get("slug").and_then(|v| v.as_str()) != Some("lib-factory:move_files") {
                 continue;
@@ -162,7 +173,7 @@ fn drained_bins(state: &RawState) -> HashMap<String, (String, String)> {
             };
             for m in moves {
                 let Some(source_bin) = m.get("source_bin").and_then(|v| v.as_str()) else { continue };
-                let key = source_bin.split('/').take(2).collect::<Vec<_>>().join("/");
+                let key = key_of(source_bin);
                 let target = m.get("target_bin").and_then(|v| v.as_str()).unwrap_or("?");
                 out.insert(key, (owner.to_string(), target.to_string()));
             }
@@ -392,6 +403,25 @@ mod tests {
         let drained = drained_bins(&local_source(&root).state().unwrap());
         assert_eq!(drained.get("VM2/output"), Some(&("VM1".to_string(), "X1/input".to_string())));
         assert_eq!(drained.get("VM1/done"), Some(&("VM1".to_string(), "X2/input".to_string())));
+    }
+
+    #[test]
+    fn every_bin_in_conveyor_from_is_drained() {
+        let root = make_factory();
+        std::fs::write(
+            root.join(".orchestrator/stations/VM1__a.json"),
+            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"conveyor":{"from":["VM2/output/inv","VM3/output"]},"steps":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(".orchestrator/stations/VM4__b.json"),
+            r#"{"id":"id4","short_code":"VM4","line":"VM","dependencies":[],"conveyor":{"from":"VM1/output"},"steps":[]}"#,
+        )
+        .unwrap();
+        let drained = drained_bins(&local_source(&root).state().unwrap());
+        assert_eq!(drained.get("VM2/output"), Some(&("VM1".to_string(), "VM1/input".to_string())));
+        assert_eq!(drained.get("VM3/output"), Some(&("VM1".to_string(), "VM1/input".to_string())));
+        assert_eq!(drained.get("VM1/output"), Some(&("VM4".to_string(), "VM4/input".to_string())));
     }
 
     #[test]
