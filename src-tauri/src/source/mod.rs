@@ -423,6 +423,18 @@ pub mod fixtures {
 
     /// A throwaway factory: line VM (VM1 → VM2, terminal VM2), an off-line
     /// station X1, a broken station file, and three workpieces.
+    /// Writes `.orchestrator/factory.json` as the factory session does at start: line VM and
+    /// `stations`, a JSON array.
+    pub fn write_defs(root: &std::path::Path, stations: &str) {
+        let dir = root.join(".orchestrator");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("factory.json"),
+            format!(r#"{{"location":"w","lines":[{{"code":"VM","name":"Vendor"}}],"stations":{stations}}}"#),
+        )
+        .unwrap();
+    }
+
     pub fn make_factory() -> PathBuf {
         // Parallel tests can read the same clock tick; the counter keeps names unique.
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -432,15 +444,12 @@ pub mod fixtures {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
-        let st = root.join(".orchestrator").join("stations");
-        std::fs::create_dir_all(&st).unwrap();
-        std::fs::write(st.join("VM1__a.json"), r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[]}"#).unwrap();
-        std::fs::write(st.join("VM2__b.json"), r#"{"id":"id2","short_code":"VM2","line":"VM","dependencies":["id1"]}"#).unwrap();
-        std::fs::write(st.join("X1.json"), r#"{"id":"idx","short_code":"X1"}"#).unwrap();
-        std::fs::write(st.join("broken.json"), "{not json").unwrap();
-        let lines = root.join(".orchestrator").join("lines");
-        std::fs::create_dir_all(&lines).unwrap();
-        std::fs::write(lines.join("VM.json"), r#"{"code":"VM","name":"Vendor"}"#).unwrap();
+        write_defs(
+            &root,
+            r#"[{"id":"id1","short_code":"VM1","line":"VM"},
+                {"id":"id2","short_code":"VM2","line":"VM","conveyor":{"from":"VM1/output"}},
+                {"id":"idx","short_code":"X1"}]"#,
+        );
         let wp = |rel: &str, log: Option<&str>| {
             let d = root.join("temp").join("stations").join(rel);
             std::fs::create_dir_all(&d).unwrap();

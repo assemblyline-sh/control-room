@@ -27,7 +27,7 @@ fn orchestrator_base(factory: Option<&serde_json::Value>) -> Option<String> {
     }
 }
 
-/// A line def's `name` / `description` (from `.orchestrator/lines/<code>.json`).
+/// A line def's `name` / `description` (from the generated `.orchestrator/factory.json`).
 fn line_text(line_defs: &LineDefs, code: &str, key: &str) -> Option<String> {
     line_defs.get(code)?.get(key)?.as_str().map(|s| s.to_string())
 }

@@ -315,7 +315,7 @@ fn now_ms() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source::fixtures::{local_source, make_factory};
+    use crate::source::fixtures::{local_source, make_factory, write_defs};
 
     fn entry(root: &std::path::Path, keep: &[&str]) -> FactoryEntry {
         FactoryEntry {
@@ -359,34 +359,34 @@ mod tests {
     fn kept_and_drained_bins_are_skipped_and_refused() {
         let root = make_factory();
         wp(&root, "VM1/done/wp-0");
-        std::fs::write(
-            root.join(".orchestrator/stations/VM1__a.json"),
-            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"conveyor":{"from":"VM2/output/inv"},"steps":[]}"#,
-        )
-        .unwrap();
+        write_defs(
+            &root,
+            // VM1, on another line, drains VM2's terminal sub-bin.
+            r#"[{"id":"id1","short_code":"VM1","line":"AP","conveyor":{"from":"VM2/output/inv"}},
+                {"id":"id2","short_code":"VM2","line":"VM"}]"#,
+        );
         let w = entry(&root, &["VM1/done"]);
         let g = plan(&root, &w, &[Scope::Host], &BOTH);
-        assert!(matches!(g[0].skip, Some(Skip::Kept { .. })) && g[0].dirs.is_empty() && g[0].count == 1);
-        assert_eq!(g[1].skip, Some(Skip::Drained { by: "VM1".into(), target: "VM1/input".into() }));
+        let group = |station: &str, bin: &str| g.iter().find(|g| g.station == station && g.bin == bin).unwrap();
+        let done = group("VM1", "done");
+        assert!(matches!(done.skip, Some(Skip::Kept { .. })) && done.dirs.is_empty() && done.count == 1);
+        assert_eq!(group("VM2", "output").skip, Some(Skip::Drained { by: "VM1".into(), target: "VM1/input".into() }));
 
         let (state, lines) = local_source(&root).floor().unwrap();
         let allowed = clearable_dirs(&state, &lines, &w);
-        assert!(allowed.is_empty());
+        // Only line AP's terminal output: the kept done bin and the drained bin are refused.
+        assert_eq!(allowed, HashSet::from(["VM1/output/wp-1".to_string()]));
     }
 
     #[test]
     fn every_bin_in_conveyor_from_is_drained() {
         let root = make_factory();
-        std::fs::write(
-            root.join(".orchestrator/stations/VM1__a.json"),
-            r#"{"id":"id1","short_code":"VM1","line":"VM","dependencies":[],"conveyor":{"from":["VM2/output/inv","VM3/output"]},"steps":[]}"#,
-        )
-        .unwrap();
-        std::fs::write(
-            root.join(".orchestrator/stations/VM4__b.json"),
-            r#"{"id":"id4","short_code":"VM4","line":"VM","dependencies":[],"conveyor":{"from":"VM1/output"},"steps":[]}"#,
-        )
-        .unwrap();
+        write_defs(
+            &root,
+            r#"[{"id":"id1","short_code":"VM1","line":"VM","conveyor":{"from":["VM2/output/inv","VM3/output"]}},
+                {"id":"id2","short_code":"VM2","line":"VM"},
+                {"id":"id4","short_code":"VM4","line":"VM","conveyor":{"from":"VM1/output"}}]"#,
+        );
         let drained = drained_bins(&local_source(&root).state().unwrap());
         assert_eq!(drained.get("VM2/output"), Some(&("VM1".to_string(), "VM1/input".to_string())));
         assert_eq!(drained.get("VM3/output"), Some(&("VM1".to_string(), "VM1/input".to_string())));
@@ -529,9 +529,8 @@ mod remote_scratch {
             String::from_utf8_lossy(&out.stdout).trim().to_string()
         };
         ssh(&format!(
-            "set -e; d={d}; mkdir -p $d/.orchestrator/stations $d/.orchestrator/lines; \
-             echo '{{\"id\":\"i1\",\"short_code\":\"S1\",\"line\":\"L\",\"dependencies\":[]}}' > $d/.orchestrator/stations/S1.json; \
-             echo '{{\"id\":\"i2\",\"short_code\":\"S2\",\"line\":\"L\",\"dependencies\":[\"i1\"]}}' > $d/.orchestrator/stations/S2.json; \
+            "set -e; d={d}; mkdir -p $d/.orchestrator; \
+             echo '{{\"lines\":[{{\"code\":\"L\"}}],\"stations\":[{{\"id\":\"i1\",\"short_code\":\"S1\",\"line\":\"L\"}},{{\"id\":\"i2\",\"short_code\":\"S2\",\"line\":\"L\",\"conveyor\":{{\"from\":\"S1/output\"}}}}]}}' > $d/.orchestrator/factory.json; \
              for w in S1/done/a S1/done/b S2/output/x S2/failed/f; do mkdir -p $d/temp/stations/$w; echo {{}} > $d/temp/stations/$w/pointer.json; done",
             d = dir
         ));
