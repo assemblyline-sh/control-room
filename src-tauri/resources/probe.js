@@ -67,24 +67,48 @@ function readJsonFiles(dir) {
 }
 
 /**
- * Station and line definitions from `.orchestrator/`.
+ * Station and line definitions. The factory session writes the lines at its location and their
+ * stations, as the orchestrator holds them, to `.orchestrator/factory.json` when it starts
+ * (lib-factory 0.50). A factory whose session hasn't started on lib-factory 0.50 yet still has
+ * the old `.orchestrator/stations/` and `lines/` files, read until every factory has moved.
+ *
+ * `factory` is `{ orchestrator_url, org }` for links (`org` an org id or slug), plus `location`
+ * and `fetched_at` from a generated file; null when there is none. `source` says where the
+ * definitions came from: `session` (generated), `files` (old), or `none` (start the session).
  * @param {string} root
  */
 function readDefs(root) {
+  let file = null;
+  try {
+    file = JSON.parse(fs.readFileSync(path.join(root, '.orchestrator', 'factory.json'), 'utf8'));
+  } catch {
+    // absent or not JSON
+  }
+
+  if (Array.isArray(file?.stations)) {
+    const lines = {};
+    for (const line of file.lines ?? []) if (line.code) lines[line.code] = line;
+    return {
+      stations: file.stations.map((data) => ({ line: data.line ?? null, data })),
+      lines,
+      factory: {
+        orchestrator_url: file.orchestrator_url ?? null,
+        org: file.org?.id ?? null,
+        location: file.location ?? null,
+        fetched_at: file.fetched_at ?? null,
+      },
+      source: 'session',
+    };
+  }
+
   const stations = readJsonFiles(path.join(root, '.orchestrator', 'stations'))
     .map((data) => ({ line: data.line ?? null, data }));
   const lines = {};
   for (const data of readJsonFiles(path.join(root, '.orchestrator', 'lines'))) {
     if (data.code) lines[data.code] = data;
   }
-  // Committed factory settings, e.g. { orchestrator_url, org } for work-record links.
-  let factory = null;
-  try {
-    factory = JSON.parse(fs.readFileSync(path.join(root, '.orchestrator', 'factory.json'), 'utf8'));
-  } catch {
-    // absent or not JSON
-  }
-  return { stations, lines, factory };
+  const source = stations.length > 0 || Object.keys(lines).length > 0 ? 'files' : 'none';
+  return { stations, lines, factory: file, source };
 }
 
 /**
@@ -541,13 +565,15 @@ export function indexStationsByRef(members) {
 }
 
 /**
- * Normalise one `dependencies` entry (bare id string, or object with
- * short_code/id) to a reference string.
- * @param {any} dep
- * @returns {string|undefined}
+ * The codes of the stations a station takes work from: the first segment of each bin in its
+ * `conveyor.from` (`EM0/output/x` → `EM0`). This is the order within a line.
+ * @param {any} data - A station definition
+ * @returns {string[]}
  */
-export function dependencyRef(dep) {
-  return typeof dep === 'string' ? dep : dep?.short_code || dep?.id;
+export function upstreamCodes(data) {
+  const from = data?.conveyor?.from;
+  if (!from) return [];
+  return [...new Set((Array.isArray(from) ? from : [from]).map((bin) => String(bin).split('/')[0]))];
 }
 
 /**
@@ -564,17 +590,16 @@ export function resolveStationRef(ref, stations) {
 }
 
 /**
- * Topologically sort one line's station defs by `dependencies`, with an
- * alphabetical pre-sort for stable sibling order.
+ * Topologically sort one line's station defs by `conveyor.from` (a station after every station
+ * it takes from), with an alphabetical pre-sort for stable sibling order.
  * @param {StationDef[]} members
  * @returns {StationDef[]}
  */
 export function topoSortStations(members) {
   const by_ref = indexStationsByRef(members);
   /** @param {StationDef} s */
-  const depsOf = (s) => (s.data.dependencies || [])
-    .map(dependencyRef)
-    .map((/** @type {string} */ ref) => by_ref.get(ref))
+  const depsOf = (s) => upstreamCodes(s.data)
+    .map((ref) => by_ref.get(ref))
     .filter(Boolean);
 
   const sorted = [...members].sort((a, b) => codeOf(a).localeCompare(codeOf(b)));
@@ -594,7 +619,7 @@ export function topoSortStations(members) {
 }
 
 /**
- * Terminal = station no in-line peer depends on. With several sinks, the one
+ * Terminal = station no in-line peer takes work from. With several sinks, the one
  * latest in topo order.
  * @param {StationDef[]} ordered - From topoSortStations
  * @returns {string}
@@ -604,9 +629,8 @@ export function computeTerminal(ordered) {
   const by_ref = indexStationsByRef(ordered);
   const depended_on = new Set();
   for (const s of ordered) {
-    for (const d of s.data.dependencies || []) {
-      const ref = dependencyRef(d);
-      if (ref && by_ref.has(ref)) depended_on.add(resolveStationRef(ref, by_ref));
+    for (const ref of upstreamCodes(s.data)) {
+      if (by_ref.has(ref)) depended_on.add(resolveStationRef(ref, by_ref));
     }
   }
   for (let i = ordered.length - 1; i >= 0; i--) {
@@ -617,7 +641,7 @@ export function computeTerminal(ordered) {
 }
 
 /**
- * Station defs grouped by line, each line's stations in dependency order.
+ * Station defs grouped by line, each line's stations in conveyor order.
  * @param {StationDef[]} stations
  * @returns {Object<string, {stations: string[], terminal: string}>}
  */
@@ -688,7 +712,7 @@ export function summarizeCounts(line, counts) {
  * @param {string} root
  */
 function readLines(root) {
-  const { stations, lines: line_defs, factory, bins, orphans } = readState(root);
+  const { stations, lines: line_defs, factory, source, bins, orphans } = readState(root);
   /** @type {Object<string, Object<string, number|null>>} */
   const counts = {};
   for (const [code, by_bin] of Object.entries(bins)) {
@@ -710,7 +734,7 @@ function readLines(root) {
       summary: summarizeCounts(line, line_counts),
     };
   }
-  return { factory, lines };
+  return { factory, source, lines };
 }
 
 // ---------------------------------------------------------------------------
