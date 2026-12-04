@@ -35,7 +35,7 @@ pub struct RawState {
     /// with any): dir name → path relative to the failed bin.
     #[serde(default)]
     pub orphans: HashMap<String, HashMap<String, String>>,
-    /// `.orchestrator/factory.json`, committed factory settings (`orchestrator_url`, `org`).
+    /// `.orchestrator/factory.json`, written by the factory session at start (`orchestrator_url`, `org`).
     #[serde(default)]
     pub factory: Option<serde_json::Value>,
 }

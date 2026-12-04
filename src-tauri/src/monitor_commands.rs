@@ -314,7 +314,7 @@ pub async fn list_files_in_workpiece(
 // --------------------------- factory_orchestrator ---------------------------
 
 /// The factory's org on the orchestrator (`<url>/orgs/<org>`) from its
-/// committed `.orchestrator/factory.json`, for work-record links. Never reads
+/// generated `.orchestrator/factory.json`, for work-record links. Never reads
 /// `.env`: that holds the factory's secrets.
 #[tauri::command]
 pub async fn factory_orchestrator(host: String, factory: String) -> Result<Option<String>, CommandError> {
