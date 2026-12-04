@@ -324,7 +324,7 @@ export async function readFile(host, factory, file_path) {
 
 /**
  * The factory's org on the orchestrator, `<url>/orgs/<org>`, from its
- * committed `.orchestrator/factory.json`; null when it has none.
+ * `.orchestrator/factory.json`, which its session writes at start; null before that.
  *
  * @param {string} host
  * @param {string} factory - name in the central config

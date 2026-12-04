@@ -52,29 +52,14 @@ function requireFactoryRoot(p) {
   return root;
 }
 
-function readJsonFiles(dir) {
-  if (!fs.existsSync(dir)) return [];
-  const out = [];
-  for (const f of fs.readdirSync(dir).sort()) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      out.push(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
-    } catch {
-      // skip malformed files
-    }
-  }
-  return out;
-}
-
 /**
  * Station and line definitions. The factory session writes the lines at its location and their
  * stations, as the orchestrator holds them, to `.orchestrator/factory.json` when it starts
- * (lib-factory 0.50). A factory whose session hasn't started on lib-factory 0.50 yet still has
- * the old `.orchestrator/stations/` and `lines/` files, read until every factory has moved.
+ * (lib-factory 0.50 or later).
  *
- * `factory` is `{ orchestrator_url, org }` for links (`org` an org id or slug), plus `location`
- * and `fetched_at` from a generated file; null when there is none. `source` says where the
- * definitions came from: `session` (generated), `files` (old), or `none` (start the session).
+ * `factory` is `{ orchestrator_url, org, location, fetched_at }` for links (`org` an org id);
+ * null when there is no generated file. `source` is `session` when the definitions came from
+ * one, `none` when the session hasn't started yet.
  * @param {string} root
  */
 function readDefs(root) {
@@ -101,14 +86,7 @@ function readDefs(root) {
     };
   }
 
-  const stations = readJsonFiles(path.join(root, '.orchestrator', 'stations'))
-    .map((data) => ({ line: data.line ?? null, data }));
-  const lines = {};
-  for (const data of readJsonFiles(path.join(root, '.orchestrator', 'lines'))) {
-    if (data.code) lines[data.code] = data;
-  }
-  const source = stations.length > 0 || Object.keys(lines).length > 0 ? 'files' : 'none';
-  return { stations, lines, factory: file, source };
+  return { stations: [], lines: {}, factory: null, source: 'none' };
 }
 
 /**
