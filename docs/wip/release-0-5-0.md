@@ -1,6 +1,6 @@
 # Release 0.5.0 and install it on the Mac
 
-## Status: IN PROGRESS (~10%)
+## Status: IN PROGRESS (~30%)
 ## Priority: P1: CI on main is red, and the installed app (0.3.1) predates the conveyor.from housekeeping
 ## Bet: assembly-line-public
 
@@ -20,9 +20,9 @@ Bump the pin to 0.8.0, which makes the check pass with no change to `probe.js`. 
 
 ## Implementation Phases
 
-### Phase 1: CI green ❌
-- [ ] Pin `@assemblyline/al-control` 0.8.0, `npm install`
-- [ ] `npm run check:probe`, `npm test`, `npm run typecheck`, `cargo test` pass locally
+### Phase 1: CI green 🔄
+- [x] Pin `@assemblyline/al-control` 0.8.0, `npm install`
+- [x] `npm run check:probe`, `npm test`, `npm run typecheck`, `cargo test` pass locally
 - [ ] Commit, push, CI green
 
 ### Phase 2: Release 0.5.0 ❌
