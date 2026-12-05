@@ -37,7 +37,7 @@ none of fob-factory's guards.
   differ. This machine runs it with a local `node` (the host's `node:` if set, else the login
   shell's). `source/local.rs` and the line model in `monitor.rs` go; the `lines` query feeds the
   line views.
-- **No `.env` read.** Orchestrator links come from `.orchestrator/factory.json`
+- **No `.env` read.** Orchestrator links come from `.factory/factory.json`
   (`orchestrator_url`, `org`), which every factory commits and the probe already returns. This
   replaces "read only two keys from `.env`" in the CLI architecture WIP.
 - **Conveyor guard** in the clear planner: `lib-factory:move_files`, its `source_bin` and its
