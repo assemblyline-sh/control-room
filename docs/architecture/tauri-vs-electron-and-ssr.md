@@ -1,16 +1,13 @@
-# Tauri vs. Electron, SSR, and the static-export decision
+# Tauri vs. Electron, SSR and Static Export
 
-Reference doc capturing why control-room is a Tauri app with a statically-exported Next.js frontend, why SSR isn't on the table, and how the trade-offs compare to Electron. Written so the next person doesn't have to re-derive any of this.
+Why control-room is a Tauri app with a statically-exported Next.js frontend, why SSR isn't on the table, and how the trade-offs compare to Electron.
 
-> Written for fob-watch 0.1, when the app shelled out to the `fob` CLI for every read (`run_fob`). It now runs the al-control probe and pm2 instead, but the reasoning on SSR and static export still holds.
-
-## TL;DR
+## Summary
 
 - control-room is a **desktop app**, not a web app. The orchestrator's SSR conventions don't directly apply.
 - Tauri ships a **Rust binary + the OS's native webview**. There is no Node.js runtime in the bundle, so SSR — which assumes a live Node process — can't run.
-- This wasn't a stylistic preference; it's a direct consequence of picking Tauri. Picking Tauri was driven by bundle size (~10 MB vs. Electron's ~150 MB) and the WIP goal of "a downloaded binary just works."
-- For a single-user, single-machine, read-local-files tool, neither SSR nor a local Node server provides any value the app can't get from Rust + CSR.
-- The CLAUDE.md "No SSR" line that prompted this doc has been rewritten to explain *why*, not just *what*.
+- This isn't a stylistic preference; it's a direct consequence of picking Tauri, which is picked for bundle size (~10 MB vs. Electron's ~150 MB) and so that "a downloaded binary just works."
+- For a single-user tool that reads factory folders on the user's own hosts, neither SSR nor a local Node server provides any value the app can't get from Rust + CSR.
 
 ## How the app actually runs
 
@@ -29,10 +26,12 @@ User double-clicks control-room.app
         │
         └── JS in the webview calls invoke('cmd_name', args)
             which crosses an IPC bridge into Rust
-            (src-tauri/src/commands.rs):
-              - read_config / write_config (filesystem)
-              - pick_folder              (native dialog)
-              - run_fob({ args, cwd })   (spawn child process)
+            (src-tauri/src/*.rs):
+              - load_config / add_factory / add_host   (filesystem)
+              - pick_folder                            (native dialog)
+              - list_lines / show_line / host_counts … (al-control's probe,
+                with this machine's node or over ssh)
+              - factory_start / factory_stop …         (pm2)
 ```
 
 Important things to notice:
@@ -67,11 +66,11 @@ The workable options for in-app navigation are therefore:
 
 | Option | Routes | Back button | Reload-restores-view | Notes |
 |---|---|---|---|---|
-| React state in a single `page.jsx` | 1 | ✗ | ✗ | Current implementation. Simple. |
+| React state in a single `page.jsx` | 1 | ✗ | ✗ | What control-room does (tabs in React state). Simple. |
 | Query string in a single `page.jsx` | 1 | ✓ | ✓ | `?factory=...&line=...`, read via `useSearchParams()`. Closest we can get to deep links without dropping static export. |
 | Real dynamic routes | many | ✓ | ✓ | **Requires dropping `output: 'export'`**, which means dropping Tauri's static-file model. Big architectural change. |
 
-For a desktop tool that always opens fresh, option 1 is fine; option 2 is the cheap upgrade if browser-back ever becomes a requirement.
+For a desktop tool that always opens fresh, option 1 is fine; option 2 is the cheap upgrade if browser-back is ever needed. (`/onboarding` is a second static route; it has no dynamic segments.)
 
 ## Why we chose Tauri (and how Electron differs)
 
@@ -87,7 +86,7 @@ Both Tauri and Electron solve "make a web UI feel like a native app." They use d
 | Rendering consistency across OSes | Each OS's webview — subtle WebKit-vs-Chromium differences | Same Chromium everywhere |
 | Language for privileged code | Rust | JavaScript / TypeScript |
 
-Two questions this table provokes are worth answering directly because they came up during the design conversation.
+Two questions this table provokes are worth answering directly.
 
 ### Why does Electron bundle Node if it doesn't run a "server"?
 
@@ -128,7 +127,7 @@ Real reasons, not religion:
 5. **Niche native APIs** with existing Electron plugins but no Tauri equivalent yet.
 6. **Auto-update infra you'd rather inherit.** Squirrel.Mac, Squirrel.Windows, electron-updater are very well-trodden.
 
-None of these apply to control-room. Tiny UI, no heavy Node dependencies, the privileged ops we need are already implemented in Rust in 30 lines each, FDE team is comfortable with the stack, and the WIP explicitly prioritized small bundle size and "downloaded binary just works."
+None of these apply to control-room: a small UI, no heavy Node dependencies, privileged ops that are short Rust commands, and the priorities are a small bundle and "a downloaded binary just works."
 
 ## SSR vs. local-Node-server vs. remote server — when does each become required?
 
@@ -159,9 +158,9 @@ Required when:
 - **Centralized data** — what one user sees depends on others (Slack messages, GitHub issues).
 - **Privileged API access** — calling third-party APIs whose secrets you don't want extracted from the desktop bundle.
 
-**Required for control-room today? No** — single user, single machine, data is local files. The WIP non-goals explicitly say "no orchestrator API calls, no telemetry."
+**Required for control-room? No** — single user; the data is factory folders on the user's own hosts, read directly or over ssh. The app makes no Orchestrator API calls and sends no telemetry.
 
-**Likely required if control-room grows.** If we ever add "log in with your FOB account and view *any* factory remotely," we'd need (C). The desktop app would still be Tauri+CSR; it would just make authenticated HTTPS calls to a separate remote backend (probably the orchestrator). No SSR, no local Node server.
+**When it would be.** Logging in to view *any* factory remotely would need (C). The desktop app would still be Tauri+CSR, making authenticated HTTPS calls to a remote backend (probably the Orchestrator). No SSR, no local Node server.
 
 ## Why Slack runs Node (clearing up a common misconception)
 
@@ -179,17 +178,17 @@ Translation: everything Node does for Slack, Rust does for control-room. There i
 
 ## Could we run a Node sidecar in Tauri anyway?
 
-Yes. Tauri's child-process API doesn't prohibit long-running processes — it's the same mechanism that runs the one-shot `fob` invocations. We could spawn `node next-server.js` on app startup and point the webview at `http://127.0.0.1:<port>`.
+Yes. Tauri's child-process API doesn't prohibit long-running processes — it's the same mechanism that runs the one-shot `ssh` and `pm2` calls. We could spawn `node next-server.js` on app startup and point the webview at `http://127.0.0.1:<port>`.
 
 The cost is process-supervisor engineering, not Tauri API limits:
 
-| Concern | One-shot `fob` (today) | Long-lived Node SSR sidecar |
+| Concern | One-shot `ssh` / `pm2` call | Long-lived Node SSR sidecar |
 |---|---|---|
-| Lifetime | 50–500 ms | hours |
+| Lifetime | seconds | hours |
 | Port | none | needs to bind one; collisions possible |
 | Startup ordering | irrelevant | webview must wait for the server to be ready |
 | Cleanup on app crash | trivial (child died first) | **orphaned `node` processes leaking RAM** if Tauri exits abnormally |
-| Cross-platform binary | one `fob`, user-installed | need to find/bundle Node for Mac x64, Mac arm64, Windows x64, Linux x64 |
+| Cross-platform binary | the system's `ssh`; `pm2` on the host | need to find/bundle Node for Mac x64, Mac arm64, Windows x64, Linux x64 |
 | Bundle impact | 0 | 30–80 MB (or require Node-on-PATH and break the "downloaded binary just works" promise) |
 | Restart on crash | n/a | needs a supervisor loop |
 
@@ -197,17 +196,18 @@ Realistic, just not free. And the payoff for control-room specifically is approx
 
 ## Architectural implications for the React layer
 
-Because we're static-export + single-route, the orchestrator's exact `page.jsx`-per-screen pattern (one folder per route, each with its own `page.jsx` + `ViewNoun.jsx` + `_components/`) doesn't transplant cleanly. Two adapted versions:
+Because the app is a static export with one main route, the orchestrator's `page.jsx`-per-screen
+pattern (one folder per route, each with its own `page.jsx` + `ViewNoun.jsx` + `_components/`)
+doesn't transplant. The adapted version:
 
-- **Single `page.jsx` as container, `View<Level>.jsx` for presentation.** `page.jsx` holds the `view` state (`floor` / `line` / `bin` / `workpiece`), owns data fetching via `run_fob`, and renders one of `ViewFloor` / `ViewLine` / `ViewBin` / `ViewWorkpiece` as pure-props presentation components. Each `View*` ships its own `.stories.js`. This matches the orchestrator's *presentation* convention without inventing routes that static export can't serve.
-- **Tabs within a `View*`** follow the orchestrator's `<Noun>Tab.jsx` suffix pattern with local state — identical to how `ViewWorkRecord` handles its tabs in the orchestrator.
+- **`src/app/page.jsx`** loads the config and renders the `Shell`, which holds the open tabs in
+  React state.
+- **`TabContent.jsx`** renders each tab's resource with its `View<Noun>` from `src/views/<noun>/`
+  (`ViewFactory`, `ViewLine`, `ViewStation`, `ViewBin`, `ViewWorkpiece`, `ViewWorkRecord`, …):
+  the presentation convention, without routes static export can't serve.
 
-The current implementation (`src/app/page.jsx` → `MainPane.jsx` → four `*Table` / `*Detail` components) is functionally similar but doesn't follow the standard's naming or co-location. A future refactor toward the `View*` shape is worth doing for Storybook coverage and to match the standard, but it doesn't unlock new routing capabilities — it's a presentation-layer cleanup, not a routing change.
+## Related Notes
 
-## Related references
-
-- `docs/wip/initial-scaffold.md` — original decision log (2026-06-18) where Tauri + static export was chosen.
-- `engineering-standards/naming/files-crud-pages.md` — `View<Noun>` / `Tab` / `Section` naming.
-- `engineering-standards/architecture/components/container-presentational-pattern.md` — `page.jsx` as container, `View*` as presentation.
-- `apps/orchestrator.assemblyline.sh/src/app/orgs/[o_id]/work-records/[wr_id]/` — concrete orchestrator example with local-state tabs.
-- `CLAUDE.md` (this repo) — short version of the SSR rule, points back here for the why.
+- [Remote data: control-room vs. VS Code Remote-SSH](/docs/architecture/remote-data-vs-vscode.md)
+- [Clearing and Triage: Parity with al-control](/docs/architecture/clearing-and-triage-parity.md)
+- [View naming](https://github.com/alexjv89/engineering-standards/blob/main/naming/files-crud-pages.md) and [container/presentational](https://github.com/alexjv89/engineering-standards/blob/main/architecture/components/container-presentational-pattern.md) in engineering-standards

@@ -1,71 +1,81 @@
 # Remote data: control-room vs. VS Code Remote-SSH
 
-How control-room gets data from a remote host, how VS Code Remote-SSH does the same job, and which of VS Code's pieces control-room should copy. It was written after switching tabs on an SSH host turned out to take seconds per tab while VS Code over SSH feels instant. Read this before changing caching, polling or the SSH transport.
+How control-room gets data from a remote host, how VS Code Remote-SSH does the same job, and
+which of VS Code's pieces control-room copies. Read this before changing caching, polling or
+the SSH transport.
 
-## TL;DR
+## Summary
 
-- VS Code feels instant for three separate reasons: **a client-side cache** (switching tabs never touches the network), **push-based change events** (the remote tells the client what changed) and **one long-lived connection** to a server process on the remote.
-- control-room currently has none of the three. Switching tabs unmounts the view and drops its data. Every query is a fresh `ssh … node -` that pipes the whole probe in, starts node, re-reads the factory from disk and exits.
-- Adopt them in that order. The cache fixes the lag on tab switches by itself (see `docs/wip/tab-data-cache.md`). Push events and a long-lived process are for later and are described here so the design stays connected.
+- VS Code feels instant for three separate reasons: **a client-side cache** (switching tabs
+  never touches the network), **push-based change events** (the remote tells the client what
+  changed) and **one long-lived connection** to a server process on the remote.
+- control-room has the first: a window-wide cache keyed by query. It polls instead of pushing,
+  and runs one short-lived `ssh … node -` per query instead of a long-lived process.
 
-## How control-room fetches today
+## How control-room fetches
 
 ```
 tab becomes active
-   → View<X> mounts → use<X>Data → useFetcher (state starts at null)
+   → View<X> → use<X>Data → useFetcher(key, fetcher, signals)
+   → cached entry shown at once; revalidated in the background when stale
    → invoke("show_line", {host, factory, line})
    → Source::Ssh → ssh -o ControlMaster=auto … -- <alias> 'node --input-type=module -'
         stdin  = probe.js + main(<query>)
         remote = node starts, walks .factory/stations + .factory/factory.json, prints JSON, exits
-   → view renders
 tab becomes inactive
-   → View<X> unmounts → data is gone
+   → kept mounted, hidden in React's <Activity>: fetching and polling pause
 ```
 
-Per call on a remote host you pay for the network round trip, an ssh exec on the existing ControlMaster socket, sending the probe source, node startup and a full read of the factory. ControlMaster saves only the SSH handshake. On `local` the same call is a few filesystem reads in Rust, so the problem is barely visible there.
+`src/lib/use-fetcher.js` holds the cache:
 
-Freshness today comes from three sources:
-- **Remounting.** Every tab switch refetches. Freshness is a side effect of the lag.
-- **`counts-store.js`.** `hostCounts` is polled every 2s, with one probe call for the whole host. Rail rows show the counts. Bin views include their count in `useFetcher`'s deps, so a bin refetches when its count moves. This is a cheap, coarse change signal that already exists.
-- **`data-epoch.js`.** Bumped after a clear or retry from this window. Every mounted `useFetcher` re-runs.
+- An entry is revalidated when it's older than 10 s, read under an older data epoch, or read
+  with different `signals` (stale-while-revalidate). Identical calls in flight share one.
+- Entries no view reads are kept, the oldest dropped beyond 100, so a tab hidden for hours
+  still shows its data the moment it's shown.
+- **`counts-store.js`** polls the host's counts every 2 s in one probe call. Rail rows show
+  them, and a bin view passes its count as a `signal`, so the bin refetches when it moves.
+- **`data-epoch.js`** is bumped after a clear or retry from this window: open views refetch
+  now, the rest when they next mount.
+
+Inactive tabs stay mounted, so their UI state (open groups, filters, scroll) survives a
+switch, as VS Code keeps each editor's view state. Terminal and logs tabs keep running while
+hidden, so a shell session or log tail survives too.
+
+Per query on a remote host you pay for the network round trip, an ssh exec on the existing
+ControlMaster socket, sending the probe source, node startup and a full read of the factory.
+ControlMaster saves only the SSH handshake. On `local` the same call runs the probe with this
+machine's `node`: no ssh, no network.
 
 ## How VS Code Remote-SSH does it
 
-| Concern | VS Code Remote-SSH | control-room today |
+| Concern | VS Code Remote-SSH | control-room |
 |---|---|---|
 | Remote side | Installs `vscode-server` on the host once and keeps it running | No install. The probe is piped in on every call |
-| Connection | One SSH connection with a multiplexed RPC channel over it. Each request costs about one round trip | A new process per query: ssh exec + node start + probe |
-| Change detection | The server watches files with OS events (inotify on Linux, via `@parcel/watcher`) and **pushes** change events to the client | Polling: counts every 2s, plus a refetch on every remount |
-| Client state | Each open document is an in-memory model. A tab switch just shows a different model; models are freed when the tab closes | State lives in the component and is lost on unmount |
+| Connection | One SSH connection with a multiplexed RPC channel. Each request costs about one round trip | A process per query: ssh exec + node start + probe |
+| Change detection | The server watches files with OS events (inotify on Linux, via `@parcel/watcher`) and **pushes** change events | Polling: counts every 2 s, entries older than 10 s |
+| Client state | An in-memory model per open document | A cache entry per query |
 | On change | Re-reads only the changed resource | Re-reads the whole query |
 
-Changes show up almost immediately in VS Code because a change event arrives and the client re-reads that one file. Tab switches cost nothing because they never use the network.
+## What it would take to go further
 
-## Mapping it onto control-room
-
-### 1. Client-side cache (doing now)
-Data lives in a cache keyed by query, outside React components. A view that mounts shows the cached result immediately and refreshes in the background (stale-while-revalidate). Identical queries that are already in flight share one call. The epoch and counts signals invalidate entries instead of remounting views. Details are in `docs/wip/tab-data-cache.md`.
-
-This is the counterpart of VS Code's text models. It needs no Rust or probe changes.
-
-VS Code also keeps each editor's **view state** (scroll, folding, selection) across tab switches. control-room gets the same by keeping inactive tabs mounted but hidden. Data tabs are hidden in React's `<Activity>`, which pauses their fetching and polling until shown, when they catch up. Terminal and logs tabs stay fully running while hidden, so a shell session or log tail survives a switch.
-
-### 2. Push change events (later)
-- **Local:** watch each factory's `.factory/` folder with the `notify` crate.
-- **Remote:** run one long-lived `ssh <alias> node -` per host with the probe in watch mode (`fs.watch(root, { recursive: true })`). It writes one debounced JSON line per change to stdout. This keeps the "nothing installed on the host" property.
-- Rust emits `factory-changed { host, factory, paths }`. The cache marks matching keys stale and refetches only those that a mounted view is reading. The process lifecycle matches the pm2 log tail: managed state, killed when the window closes.
-- Once this works, `counts-store` polling can become a fallback for when the watcher is down.
-
-Caveats:
-- Recursive `fs.watch` on Linux needs Node 20 or later and uses one inotify watch per directory, so large `.factory/stations` trees can hit `fs.inotify.max_user_watches`. The fallback is a cheap "stamp" query (bin-directory mtimes) polled every few seconds.
-- The watch mode belongs in al-control's `src/probe.js` first, then gets copied here (probe parity).
-
-### 3. One persistent process per host (later, if needed)
-The watcher process from step 2 can also serve queries: requests go in on stdin and responses come back on stdout, one JSON line each. That removes the ssh exec and node startup from every call, leaving about one round trip per query. This is the `vscode-server` equivalent. It still doesn't need an install, because the probe is streamed in when the process starts.
-
-Measure before building it: time one call against a remote host and split it into ssh exec, node startup and probe work. If the round trip dominates, step 3 gains little.
+- **Push events.** Locally, watching each factory's `.factory/` with the `notify` crate. Remotely,
+  one long-lived `ssh <alias> node -` per host with the probe watching `fs.watch(root, {
+  recursive: true })` and writing a JSON line per change. Recursive `fs.watch` on Linux needs
+  Node 20 or later and one inotify watch per directory, so a large `.factory/stations` tree can
+  hit `fs.inotify.max_user_watches`. The probe is al-control's, so a watch mode starts there.
+- **One process per host.** The same process could take queries on stdin and answer on stdout,
+  removing the ssh exec and node startup from every call. It gains little if the network round
+  trip dominates a call.
 
 ## What not to copy
 
-- **Installing a server on the host.** control-room's promise is that a remote host needs only node (and pm2). Streaming the probe over stdin gives the same long-lived process without an install step or version management.
-- **A full remote filesystem abstraction.** VS Code needs arbitrary file editing. control-room reads a handful of probe-shaped queries and has two guarded writes (clear, requeue). Keep the `Source` trait narrow.
+- **Installing a server on the host.** A remote host needs only node (and pm2). Streaming the
+  probe over stdin gives a long-lived process without an install step or version management.
+- **A full remote filesystem abstraction.** VS Code needs arbitrary file editing. control-room
+  reads a handful of probe-shaped queries and has two guarded writes (clear, requeue). Keep the
+  `Source` trait narrow.
+
+## Related Notes
+
+- [Clearing and Triage: Parity with al-control](/docs/architecture/clearing-and-triage-parity.md)
+- [Tauri vs. Electron, SSR and Static Export](/docs/architecture/tauri-vs-electron-and-ssr.md)
