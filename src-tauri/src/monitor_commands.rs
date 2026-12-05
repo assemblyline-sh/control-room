@@ -14,8 +14,8 @@ use std::collections::{BTreeMap, HashMap};
 
 type LineDefs = serde_json::Map<String, serde_json::Value>;
 
-/// `<orchestrator_url>/orgs/<org>` from the factory's committed
-/// `.orchestrator/factory.json` — the base of its line, station and
+/// `<orchestrator_url>/orgs/<org>` from the factory's generated
+/// `.factory/factory.json` — the base of its line, station and
 /// work-record pages. `None` unless it has both.
 fn orchestrator_base(factory: Option<&serde_json::Value>) -> Option<String> {
     let setting = |k: &str| factory?.get(k)?.as_str().filter(|v| !v.is_empty()).map(str::to_string);
@@ -27,7 +27,7 @@ fn orchestrator_base(factory: Option<&serde_json::Value>) -> Option<String> {
     }
 }
 
-/// A line def's `name` / `description` (from the generated `.orchestrator/factory.json`).
+/// A line def's `name` / `description` (from the generated `.factory/factory.json`).
 fn line_text(line_defs: &LineDefs, code: &str, key: &str) -> Option<String> {
     line_defs.get(code)?.get(key)?.as_str().map(|s| s.to_string())
 }
@@ -240,7 +240,7 @@ pub async fn show_workpiece(
 ) -> Result<WorkpieceDetail, CommandError> {
     let source = Source::for_factory(&host, &factory)?;
     let (state, lines) = source.floor()?;
-    let (root, orchestrator) = (state.root, orchestrator_base(state.factory.as_ref()));
+    let (stations_root, orchestrator) = (state.stations_root, orchestrator_base(state.factory.as_ref()));
     let position = resolve_position(&workpiece_id, &lines);
 
     let (folder, events, error, files) = match &position {
@@ -251,9 +251,9 @@ pub async fn show_workpiece(
             let files = wp
                 .files
                 .into_iter()
-                .map(|f| FileEntry { path: format!("temp/stations/{}/{}", rel, f.name), name: f.name, is_dir: false, size: Some(f.size) })
+                .map(|f| FileEntry { path: format!(".factory/stations/{}/{}", rel, f.name), name: f.name, is_dir: false, size: Some(f.size) })
                 .collect();
-            (Some(format!("{}/temp/stations/{}", root, rel)), events, wp.error, files)
+            (Some(format!("{}/{}", stations_root, rel)), events, wp.error, files)
         }
         None => (None, Vec::new(), None, Vec::new()),
     };
@@ -303,7 +303,7 @@ pub async fn list_files_in_workpiece(
     Ok(files
         .into_iter()
         .map(|f| FileEntry {
-            path: format!("temp/stations/{}/{}", rel, f.name),
+            path: format!(".factory/stations/{}/{}", rel, f.name),
             name: f.name,
             is_dir: false,
             size: Some(f.size),
@@ -314,7 +314,7 @@ pub async fn list_files_in_workpiece(
 // --------------------------- factory_orchestrator ---------------------------
 
 /// The factory's org on the orchestrator (`<url>/orgs/<org>`) from its
-/// generated `.orchestrator/factory.json`, for work-record links. Never reads
+/// generated `.factory/factory.json`, for work-record links. Never reads
 /// `.env`: that holds the factory's secrets.
 #[tauri::command]
 pub async fn factory_orchestrator(host: String, factory: String) -> Result<Option<String>, CommandError> {

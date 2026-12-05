@@ -7,6 +7,7 @@ import { formatDateTime, plural } from "@/lib/format";
 import { useConfig } from "@/state/config-context";
 import { useTabs } from "@/state/tabs-context";
 import ViewLayout from "@/components/ViewLayout";
+import { STATIONS_DIR } from "@/lib/resource-id";
 
 /**
  * @typedef {import("@/lib/resource-id").ResourceId} ResourceId
@@ -83,7 +84,7 @@ export default function ViewFailures({ resource }) {
     if (r.orphan) {
       // No pointer.json, so no workpiece to open — its error file instead.
       const file = r.message === null ? "error.txt" : "error.json";
-      dispatch({ type: "open_tab", resource: { type: "file", host: resource.host, factory: r.factory, file_path: `temp/stations/${r.dir}/${file}` } });
+      dispatch({ type: "open_tab", resource: { type: "file", host: resource.host, factory: r.factory, file_path: `${STATIONS_DIR}/${r.dir}/${file}` } });
       return;
     }
     dispatch({

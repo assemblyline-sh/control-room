@@ -35,9 +35,13 @@ pub struct RawState {
     /// with any): dir name → path relative to the failed bin.
     #[serde(default)]
     pub orphans: HashMap<String, HashMap<String, String>>,
-    /// `.orchestrator/factory.json`, written by the factory session at start (`orchestrator_url`, `org`).
+    /// `.factory/factory.json`, written by the factory session at start (`orchestrator_url`, `org`).
     #[serde(default)]
     pub factory: Option<serde_json::Value>,
+    /// Absolute path of the station folders on the host: `<root>/.factory/stations`, or
+    /// `<root>/temp/stations` on a factory not yet restarted on lib-factory 0.52.
+    #[serde(default)]
+    pub stations_root: String,
 }
 
 /// Probe `counts`, one factory: per-bin workpiece counts (`None` = no bin
@@ -94,7 +98,7 @@ pub struct ProbeLine {
     pub summary: LineSummary,
 }
 
-/// Probe `defs`: station and line definitions from `.orchestrator/`.
+/// Probe `defs`: station and line definitions from `.factory/`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Defs {
     pub stations: Vec<RawStationDef>,
@@ -108,7 +112,7 @@ pub struct Defs {
 pub struct Lines {
     pub root: String,
     pub lines: HashMap<String, ProbeLine>,
-    /// `.orchestrator/factory.json` (`orchestrator_url`, `org`).
+    /// `.factory/factory.json` (`orchestrator_url`, `org`).
     #[serde(default)]
     pub factory: Option<serde_json::Value>,
 }
@@ -229,7 +233,7 @@ impl Source {
         Ok((state, joined))
     }
 
-    /// Parsed `log.jsonl` per workpiece dir (relative to temp/stations/),
+    /// Parsed `log.jsonl` per workpiece dir (relative to the station folders),
     /// as raw event objects.
     pub fn logs(&self, dirs: &[String]) -> Result<HashMap<String, Vec<serde_json::Value>>, CommandError> {
         if dirs.is_empty() {
@@ -283,18 +287,24 @@ impl Source {
     }
 
     /// A workpiece file, by path relative to the factory root. The probe reads
-    /// inside temp/stations/ only, given a dir and a file in it:
-    /// `temp/stations/S/B/rest` → dir `S/B`, file `rest`.
+    /// inside the station folders only, given a dir and a file in it:
+    /// `.factory/stations/S/B/rest` → dir `S/B`, file `rest`.
     pub fn read_file(&self, file_path: &str) -> Result<FileContent, CommandError> {
         let (dir, file) = split_workpiece_file(file_path)?;
         Ok(file_content_from_probe(&self.query(serde_json::json!({ "type": "read", "dir": dir, "file": file }))?))
     }
 }
 
-/// `temp/stations/S/B/rest` → (`S/B`, `rest`), the probe's `read` arguments.
+/// The UI names a workpiece file `.factory/stations/S/B/rest`; a tab saved before lib-factory
+/// 0.52 names it `temp/stations/S/B/rest`. Either → `S/B/rest`, relative to the station folders,
+/// wherever they are on the host.
+pub fn strip_stations_prefix(file_path: &str) -> Option<&str> {
+    file_path.strip_prefix(".factory/stations/").or_else(|| file_path.strip_prefix("temp/stations/"))
+}
+
+/// `.factory/stations/S/B/rest` → (`S/B`, `rest`), the probe's `read` arguments.
 pub fn split_workpiece_file(file_path: &str) -> Result<(String, String), CommandError> {
-    let rel = file_path
-        .strip_prefix("temp/stations/")
+    let rel = strip_stations_prefix(file_path)
         .ok_or_else(|| CommandError::Io(format!("Only workpiece files can be read: {}", file_path)))?;
     let mut parts = rel.splitn(3, '/');
     let (Some(station), Some(bin), Some(file)) = (parts.next(), parts.next(), parts.next()) else {
@@ -351,7 +361,7 @@ mod remote {
                 if let Some(first) = failed.first() {
                     let wp = src.workpiece(first).unwrap();
                     println!("    {}: {} files, error: {}", first, wp.files.len(), wp.error.is_some());
-                    let file = src.read_file(&format!("temp/stations/{}/{}", first, wp.files[0].name)).unwrap();
+                    let file = src.read_file(&format!(".factory/stations/{}/{}", first, wp.files[0].name)).unwrap();
                     println!("    read {} → {} bytes, binary {}", wp.files[0].name, file.size, file.is_binary);
                 }
             }
@@ -423,10 +433,10 @@ pub mod fixtures {
 
     /// A throwaway factory: line VM (VM1 → VM2, terminal VM2), an off-line
     /// station X1, a broken station file, and three workpieces.
-    /// Writes `.orchestrator/factory.json` as the factory session does at start: line VM and
+    /// Writes `.factory/factory.json` as the factory session does at start: line VM and
     /// `stations`, a JSON array.
     pub fn write_defs(root: &std::path::Path, stations: &str) {
-        let dir = root.join(".orchestrator");
+        let dir = root.join(".factory");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("factory.json"),
@@ -451,7 +461,7 @@ pub mod fixtures {
                 {"id":"idx","short_code":"X1"}]"#,
         );
         let wp = |rel: &str, log: Option<&str>| {
-            let d = root.join("temp").join("stations").join(rel);
+            let d = root.join(".factory").join("stations").join(rel);
             std::fs::create_dir_all(&d).unwrap();
             std::fs::write(d.join("pointer.json"), "{}").unwrap();
             if let Some(l) = log {
@@ -460,7 +470,7 @@ pub mod fixtures {
         };
         wp("VM1/output/wp-1", Some("{\"ts\":\"2026-01-01T00:00:00Z\",\"station\":\"VM1\",\"event\":\"station_complete\"}\n\nnot json\n"));
         wp("VM2/output/inv/wp-2", None);
-        std::fs::create_dir_all(root.join("temp/stations/VM2/failed")).unwrap();
+        std::fs::create_dir_all(root.join(".factory/stations/VM2/failed")).unwrap();
         root
     }
 }

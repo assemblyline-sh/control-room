@@ -65,7 +65,7 @@ pub struct BinGroup {
     /// Oldest last-activity (ms since epoch) among `dirs`.
     pub oldest: Option<u64>,
     pub skip: Option<Skip>,
-    /// Relative to temp/stations/ — what clear_workpieces takes. Empty when skipped.
+    /// Relative to the station folders — what clear_workpieces takes. Empty when skipped.
     pub dirs: Vec<String>,
 }
 
@@ -327,7 +327,7 @@ mod tests {
     }
 
     fn wp(root: &std::path::Path, rel: &str) {
-        let d = root.join("temp/stations").join(rel);
+        let d = root.join(".factory/stations").join(rel);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("pointer.json"), "{}").unwrap();
     }
@@ -422,7 +422,7 @@ mod tests {
         wp(&root, "VM1/done/old");
         wp(&root, "VM1/done/new");
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 86400);
-        std::fs::File::open(root.join("temp/stations/VM1/done/old")).unwrap().set_modified(old).unwrap();
+        std::fs::File::open(root.join(".factory/stations/VM1/done/old")).unwrap().set_modified(old).unwrap();
         let w = entry(&root, &[]);
         let g = plan(&root, &w, &[Scope::Host], &Filter { done: true, finished: false, older_than_days: Some(30.0) });
         assert_eq!((g[0].count, g[0].newer), (1, 1));
@@ -437,7 +437,7 @@ mod tests {
         wp(&root, "VM1/done/b");
         wp(&root, "VM2/failed/f");
         let source = local_source(&root);
-        let st = |rel: &str| root.join("temp/stations").join(rel);
+        let st = |rel: &str| root.join(".factory/stations").join(rel);
 
         // Each bad dir refuses the batch it's in, and nothing in it is deleted.
         let kept = entry(&root, &["VM1/done"]);
@@ -473,7 +473,7 @@ mod tests {
         assert_eq!(allowed, vec!["VM1/done/wp-0", "VM2/output/inv/wp-2"]);
         assert_eq!(source.remove(&["VM1/done/wp-0".into()], &[]).unwrap(), 1);
         assert!(matches!(source.remove(&["VM2/failed/wp-9".into()], &[]), Err(CommandError::Refused(_))));
-        assert!(root.join("temp/stations/VM2/failed/wp-9").exists());
+        assert!(root.join(".factory/stations/VM2/failed/wp-9").exists());
     }
 }
 
@@ -529,9 +529,9 @@ mod remote_scratch {
             String::from_utf8_lossy(&out.stdout).trim().to_string()
         };
         ssh(&format!(
-            "set -e; d={d}; mkdir -p $d/.orchestrator; \
-             echo '{{\"lines\":[{{\"code\":\"L\"}}],\"stations\":[{{\"id\":\"i1\",\"short_code\":\"S1\",\"line\":\"L\"}},{{\"id\":\"i2\",\"short_code\":\"S2\",\"line\":\"L\",\"conveyor\":{{\"from\":\"S1/output\"}}}}]}}' > $d/.orchestrator/factory.json; \
-             for w in S1/done/a S1/done/b S2/output/x S2/failed/f; do mkdir -p $d/temp/stations/$w; echo {{}} > $d/temp/stations/$w/pointer.json; done",
+            "set -e; d={d}; mkdir -p $d/.factory; \
+             echo '{{\"lines\":[{{\"code\":\"L\"}}],\"stations\":[{{\"id\":\"i1\",\"short_code\":\"S1\",\"line\":\"L\"}},{{\"id\":\"i2\",\"short_code\":\"S2\",\"line\":\"L\",\"conveyor\":{{\"from\":\"S1/output\"}}}}]}}' > $d/.factory/factory.json; \
+             for w in S1/done/a S1/done/b S2/output/x S2/failed/f; do mkdir -p $d/.factory/stations/$w; echo {{}} > $d/.factory/stations/$w/pointer.json; done",
             d = dir
         ));
         let factory = FactoryEntry { name: "scratch".into(), path: dir.clone(), keep: vec![], abs_path: None };
@@ -548,7 +548,7 @@ mod remote_scratch {
         assert!(matches!(clear_in(&source, &kept, &["S1/done/a".into()]), Err(CommandError::Refused(_))));
 
         assert_eq!(clear_in(&source, &factory, &["S1/done/a".into(), "S2/output/x".into()]).unwrap(), 2);
-        let left = ssh(&format!("cd {}/temp/stations && find . -name pointer.json | sort | tr '\\n' ' '", dir));
+        let left = ssh(&format!("cd {}/.factory/stations && find . -name pointer.json | sort | tr '\\n' ' '", dir));
         println!("left: {}", left);
         assert_eq!(left, "./S1/done/b/pointer.json ./S2/failed/f/pointer.json");
         ssh(&format!("rm -rf {}", dir));

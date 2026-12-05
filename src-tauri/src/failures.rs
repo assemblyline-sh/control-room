@@ -139,7 +139,7 @@ pub struct Failure {
     pub line: String,
     pub station: String,
     pub id: String,
-    /// Relative to temp/stations/.
+    /// Relative to the station folders.
     pub dir: String,
     pub failed_at: Option<String>,
     pub name: Option<String>,

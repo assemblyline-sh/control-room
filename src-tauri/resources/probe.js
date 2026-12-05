@@ -53,9 +53,29 @@ function requireFactoryRoot(p) {
 }
 
 /**
+ * The station folders: `.factory/stations/` (lib-factory 0.52 or later), or `temp/stations/` on a
+ * factory that hasn't restarted on it yet. The session moves the old folder on its first start.
+ * @param {string} root
+ */
+function stationsRoot(root) {
+  const current = path.join(root, '.factory', 'stations');
+  return fs.existsSync(current) ? current : path.join(root, 'temp', 'stations');
+}
+
+/**
+ * The generated definitions: `.factory/factory.json` (lib-factory 0.52 or later), or
+ * `.orchestrator/factory.json` before.
+ * @param {string} root
+ */
+function factoryJsonPath(root) {
+  const current = path.join(root, '.factory', 'factory.json');
+  return fs.existsSync(current) ? current : path.join(root, '.orchestrator', 'factory.json');
+}
+
+/**
  * Station and line definitions. The factory session writes the lines at its location and their
- * stations, as the orchestrator holds them, to `.orchestrator/factory.json` when it starts
- * (lib-factory 0.50 or later).
+ * stations, as the orchestrator holds them, to `.factory/factory.json` when it starts
+ * (lib-factory 0.52 or later; `.orchestrator/factory.json` from 0.50).
  *
  * `factory` is `{ orchestrator_url, org, location, fetched_at }` for links (`org` an org id);
  * null when there is no generated file. `source` is `session` when the definitions came from
@@ -65,7 +85,7 @@ function requireFactoryRoot(p) {
 function readDefs(root) {
   let file = null;
   try {
-    file = JSON.parse(fs.readFileSync(path.join(root, '.orchestrator', 'factory.json'), 'utf8'));
+    file = JSON.parse(fs.readFileSync(factoryJsonPath(root), 'utf8'));
   } catch {
     // absent or not JSON
   }
@@ -142,7 +162,7 @@ function holdsFiles(dir) {
  */
 function readState(root) {
   const defs = readDefs(root);
-  const stations_root = path.join(root, 'temp', 'stations');
+  const stations_root = stationsRoot(root);
   const bins = {};
   const orphans = {};
   for (const s of defs.stations) {
@@ -157,18 +177,18 @@ function readState(root) {
       if (Object.keys(found_orphans).length > 0) orphans[code] = found_orphans;
     }
   }
-  return { ...defs, bins, orphans };
+  return { ...defs, stations_root, bins, orphans };
 }
 
 /**
- * Absolute path of a workpiece dir given relative to temp/stations/.
+ * Absolute path of a workpiece dir given relative to the station folders.
  * @param {string} root
  * @param {string} rel
  */
 function stationsPath(root, rel) {
-  const stations_root = path.join(root, 'temp', 'stations');
+  const stations_root = stationsRoot(root);
   const abs = path.join(stations_root, rel);
-  if (!abs.startsWith(stations_root + path.sep)) throw new ProbeError('BAD_PATH', `Refusing to touch outside temp/stations/: ${rel}`);
+  if (!abs.startsWith(stations_root + path.sep)) throw new ProbeError('BAD_PATH', `Refusing to touch outside the station folders: ${rel}`);
   return abs;
 }
 
@@ -228,7 +248,7 @@ function readAges(root, rel_dirs) {
 }
 
 /**
- * Parsed `log.jsonl` for each workpiece dir (relative to temp/stations/).
+ * Parsed `log.jsonl` for each workpiece dir (relative to the station folders).
  * Blank and malformed lines are dropped — the log is best-effort.
  * @param {string} root
  * @param {string[]} rel_dirs
@@ -275,7 +295,7 @@ function readErrors(root, rel_dirs) {
  */
 function readWorkpiece(root, rel) {
   const dir = stationsPath(root, rel);
-  if (!fs.existsSync(dir)) throw new ProbeError('NOT_FOUND', `No workpiece folder at temp/stations/${rel}`);
+  if (!fs.existsSync(dir)) throw new ProbeError('NOT_FOUND', `No workpiece folder at ${rel}`);
   const files = [];
   const walk = (d, prefix) => {
     for (const entry of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -304,7 +324,7 @@ function readWorkpieceFile(root, rel, file) {
   try {
     stat = fs.statSync(abs);
   } catch {
-    throw new ProbeError('NOT_FOUND', `No file '${file}' in temp/stations/${rel}`);
+    throw new ProbeError('NOT_FOUND', `No file '${file}' in ${rel}`);
   }
   if (!stat.isFile()) throw new ProbeError('BAD_PATH', `'${file}' is not a file`);
   if (stat.size > READ_FILE_CAP) throw new ProbeError('TOO_LARGE', `'${file}' is ${stat.size} bytes; the limit is ${READ_FILE_CAP}. Use \`workpieces open\` instead.`);
@@ -319,7 +339,7 @@ function readWorkpieceFile(root, rel, file) {
  * refuses the whole batch, before deleting anything, if any dir isn't a
  * workpiece under a `done` or `output` bin, or sits in a kept bin.
  * @param {string} root
- * @param {string[]} rel_dirs - `STATION/BIN/...` relative to temp/stations/
+ * @param {string[]} rel_dirs - `STATION/BIN/...` relative to the station folders
  * @param {string[]} keep - `STATION/BIN` entries never to clear
  */
 function removeWorkpieces(root, rel_dirs, keep) {
@@ -345,14 +365,14 @@ function removeWorkpieces(root, rel_dirs, keep) {
  * them, so a successful retry would carry them into done/), and log.jsonl
  * gets a `requeued` event.
  * @param {string} root
- * @param {string[]} rel_dirs - `STATION/BIN/...` relative to temp/stations/
+ * @param {string[]} rel_dirs - `STATION/BIN/...` relative to the station folders
  */
 function requeueWorkpieces(root, rel_dirs) {
   const seen = new Set();
   const moves = rel_dirs.map((rel) => {
     const abs = stationsPath(root, rel);
     // Split the normalised path, so `X/failed/../output/wp` can't pass as failed.
-    const [station, bin] = path.relative(path.join(root, 'temp', 'stations'), abs).split(path.sep);
+    const [station, bin] = path.relative(stationsRoot(root), abs).split(path.sep);
     if (bin !== 'failed' && bin !== 'done') throw new ProbeError('REFUSED', `Only failed and done workpieces can be retried: ${rel}`);
     if (!fs.existsSync(path.join(abs, 'pointer.json'))) throw new ProbeError('REFUSED', `Not a workpiece (no pointer.json): ${rel}`);
     const target = stationsPath(root, `${station}/input/${path.basename(abs)}`);
@@ -782,7 +802,7 @@ export function runQuery(query) {
     case 'factories': {
       const factories = Object.entries(query.paths).map(([name, p]) => {
         const root = resolveRoot(p);
-        return { name, root, exists: fs.existsSync(root), main: factoryPackageInfo(root)?.main ?? null };
+        return { name, root, stations_root: stationsRoot(root), exists: fs.existsSync(root), main: factoryPackageInfo(root)?.main ?? null };
       });
       return { factories, ...listRunningFactories() };
     }

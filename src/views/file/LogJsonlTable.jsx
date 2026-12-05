@@ -12,7 +12,7 @@ import { useTabs } from "@/state/tabs-context";
  *   - `station` opens that station as a new tab (looked up by walking the
  *     line list to find which line owns the station)
  *   - `wr` opens the orchestrator's work-record page in the OS browser, using
- *     the factory's `.orchestrator/factory.json`; a `local-` run has no page
+ *     the factory's `.factory/factory.json`; a `local-` run has no page
  *
  * When line or orchestrator info is unavailable the corresponding column
  * renders as plain text instead of a link — the view never breaks if the

@@ -35,7 +35,7 @@ pub async fn requeue_workpieces(
     Ok(RequeueResult { requeued: source.requeue(&dirs)? })
 }
 
-/// The dirs (relative to temp/stations/) a requeue moves, from fresh state.
+/// The dirs (relative to the station folders) a requeue moves, from fresh state.
 fn requeue_dirs(state: &RawState, station: &str, bin: &str, ids: Option<&[String]>) -> Result<Vec<String>, CommandError> {
     if bin != "failed" && bin != "done" {
         return Err(CommandError::Refused(format!("Only failed and done workpieces can be retried, not {}/{}.", station, bin)));
@@ -71,7 +71,7 @@ mod tests {
     use crate::source::fixtures::{local_source, make_factory};
 
     fn wp(root: &std::path::Path, rel: &str) {
-        let d = root.join("temp/stations").join(rel);
+        let d = root.join(".factory/stations").join(rel);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("pointer.json"), "{}").unwrap();
     }

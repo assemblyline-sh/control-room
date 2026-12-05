@@ -327,7 +327,7 @@ mod remote {
 
         if let Ok(code) = std::env::var("CR_TEST_STATION") {
             let station = session_output(terminal_dir(&host, &factory, Some(&code)).unwrap(), "pwd; exit\r");
-            assert!(station.contains(&format!("temp/stations/{code}")));
+            assert!(station.contains(&format!("stations/{code}")));
         }
     }
 }

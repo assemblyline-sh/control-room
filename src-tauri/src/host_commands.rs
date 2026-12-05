@@ -8,7 +8,7 @@ use crate::central_config::{HostEntry, LOCAL_HOST};
 use crate::commands::CommandError;
 use crate::resolve::resolve;
 use std::path::{Component, Path, PathBuf};
-use crate::source::{probe, ssh};
+use crate::source::{probe, ssh, strip_stations_prefix};
 
 #[derive(Serialize)]
 pub struct RunningFactory {
@@ -206,7 +206,7 @@ fn path_check(host: &HostEntry, path: &str) -> Result<PathCheck, CommandError> {
 }
 
 /// Where a terminal for a factory opens: its root, or `dir` (relative to
-/// temp/stations/) inside it. Local: the folder, containment-checked.
+/// the station folders) inside it. Local: the folder, containment-checked.
 /// Remote: the path on the host, `~` resolved by the probe.
 pub enum TerminalDir {
     Local(std::path::PathBuf),
@@ -228,9 +228,10 @@ pub fn terminal_dir(host: &str, factory: &str, dir: Option<&str>) -> Result<Term
     let target = match dir {
         Some(d) => {
             if d.split('/').any(|seg| seg == ".." || seg.is_empty()) {
-                return Err(CommandError::Io(format!("Refusing to open outside temp/stations/: {}", d)));
+                return Err(CommandError::Io(format!("Refusing to open outside the station folders: {}", d)));
             }
-            format!("{}/temp/stations/{}", root, d)
+            let stations_root = data["factories"][0]["stations_root"].as_str().unwrap_or_default();
+            format!("{}/{}", stations_root, d)
         }
         None => root,
     };
@@ -262,6 +263,9 @@ pub async fn fetch_file(host: String, factory: String, file_path: String) -> Res
     let r = resolve(&host, &factory)?;
     if r.host.is_local {
         let root = std::path::PathBuf::from(r.factory.abs_path.unwrap_or_default());
+        if let Some(rel) = strip_stations_prefix(&file_path) {
+            return Ok(stations_path(&root, rel)?.display().to_string());
+        }
         let abs = lexical(&root.join(&file_path));
         if !abs.starts_with(lexical(&root)) {
             return Err(CommandError::Io(format!("refused to read outside factory repo: {}", file_path)));
@@ -269,8 +273,7 @@ pub async fn fetch_file(host: String, factory: String, file_path: String) -> Res
         return Ok(abs.display().to_string());
     }
 
-    let rel = file_path
-        .strip_prefix("temp/stations/")
+    let rel = strip_stations_prefix(&file_path)
         .ok_or_else(|| CommandError::Io(format!("Only workpiece files can be fetched: {}", file_path)))?;
     let mut parts = rel.splitn(3, '/');
     let (Some(station), Some(bin), Some(file)) = (parts.next(), parts.next(), parts.next()) else {
@@ -289,7 +292,7 @@ pub async fn fetch_file(host: String, factory: String, file_path: String) -> Res
     } else {
         content.as_bytes().to_vec()
     };
-    // <tmp>/control-room-files/<host>/<factory>/<path inside temp/stations>
+    // <tmp>/control-room-files/<host>/<factory>/<path inside the station folders>
     let dest = std::env::temp_dir().join("control-room-files").join(&host).join(&factory).join(rel);
     if let Some(dir) = dest.parent() {
         std::fs::create_dir_all(dir).map_err(|e| CommandError::Io(e.to_string()))?;
@@ -387,12 +390,19 @@ fn spawn_terminal_running(argv: &[String]) -> Result<(), CommandError> {
         .map_err(|e| CommandError::Io(e.to_string()))
 }
 
-/// A dir given relative to temp/stations/, refusing anything that escapes it.
+/// A local factory's station folders: `.factory/stations/` (lib-factory 0.52 or later), or
+/// `temp/stations/` on a factory not yet restarted on it. The probe's `stationsRoot` rule.
+pub fn stations_root(root: &Path) -> PathBuf {
+    let current = root.join(".factory").join("stations");
+    if current.exists() { current } else { root.join("temp").join("stations") }
+}
+
+/// A dir given relative to the station folders, refusing anything that escapes them.
 pub fn stations_path(root: &Path, rel: &str) -> Result<PathBuf, CommandError> {
-    let stations_root = lexical(&root.join("temp").join("stations"));
+    let stations_root = lexical(&stations_root(root));
     let abs = lexical(&stations_root.join(rel));
     if abs == stations_root || !abs.starts_with(&stations_root) {
-        return Err(CommandError::Io(format!("Refusing to touch outside temp/stations/: {}", rel)));
+        return Err(CommandError::Io(format!("Refusing to touch outside the station folders: {}", rel)));
     }
     Ok(abs)
 }
@@ -410,6 +420,25 @@ pub fn lexical(p: &Path) -> PathBuf {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod stations {
+    use super::*;
+
+    #[test]
+    fn station_folders_are_in_dot_factory_or_temp_before_it() {
+        let root = std::env::temp_dir().join(format!("cr-stations-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("temp/stations/VM1")).unwrap();
+        assert_eq!(stations_path(&root, "VM1").unwrap(), root.join("temp/stations/VM1"));
+        std::fs::create_dir_all(root.join(".factory/stations/VM1")).unwrap();
+        assert_eq!(stations_path(&root, "VM1").unwrap(), root.join(".factory/stations/VM1"));
+        assert!(stations_path(&root, "../x").is_err());
+        assert_eq!(strip_stations_prefix(".factory/stations/VM1/done/a/f.md"), Some("VM1/done/a/f.md"));
+        assert_eq!(strip_stations_prefix("temp/stations/VM1/done/a/f.md"), Some("VM1/done/a/f.md"));
+        assert_eq!(strip_stations_prefix("src/index.js"), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
 
 #[cfg(test)]

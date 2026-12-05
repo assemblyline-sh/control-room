@@ -11,12 +11,12 @@ control-room's Failures and Housekeeping tabs do what `al-control workpieces err
 | Clearable | `done` anywhere, terminal `output` | `housekeeping.rs` `clearable_bins` | `plan_every_host` totals = `clear --bin done/finished` dry runs on every real factory |
 | Skipped | config `keep`; a station's `conveyor.from` bins (first two segments) | `skip_for`, `drained_bins` | unit tests |
 | Age | probe `ages`: later of folder and `log.jsonl` mtime | `Source::ages` (local port) | unit tests both sides |
-| Delete guard | probe `remove`: temp/stations, done/output, not kept, has pointer.json, all-or-nothing | `local.rs` `remove_workpieces`; remotely the same probe | unit tests; `remote_clear_scratch` |
+| Delete guard | probe `remove`: the station folders, done/output, not kept, has pointer.json, all-or-nothing | `local.rs` `remove_workpieces`; remotely the same probe | unit tests; `remote_clear_scratch` |
 
 ## Three layers, so one bug isn't a deletion
 
 1. **Plan** (`plan_clear`) — read-only; what the dialog shows.
-2. **Re-plan** (`clear_workpieces`) — reloads state and refuses the batch if any dir from JS isn't clearable *now* (moved, kept since, drained, gone, outside temp/stations). JS input is never trusted.
+2. **Re-plan** (`clear_workpieces`) — reloads state and refuses the batch if any dir from JS isn't clearable *now* (moved, kept since, drained, gone, outside the station folders). JS input is never trusted.
 3. **Source** — the local port or the probe re-checks each dir before deleting any.
 
 ## Deliberate differences

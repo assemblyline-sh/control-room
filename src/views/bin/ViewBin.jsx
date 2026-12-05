@@ -9,6 +9,7 @@ import { useClear } from "@/state/clear-context";
 import { useTabs } from "@/state/tabs-context";
 import { useBinData, useBinFailures, useIsTerminal } from "@/views/bin/useBinData";
 import ViewLayout from "@/components/ViewLayout";
+import { STATIONS_DIR } from "@/lib/resource-id";
 
 /**
  * @typedef {import("@/lib/resource-id").ResourceId} ResourceId
@@ -49,7 +50,7 @@ export default function ViewBin({ resource }) {
   const openOrphan = (f) =>
     dispatch({
       type: "open_tab",
-      resource: { type: "file", host, factory, file_path: `temp/stations/${f.dir}/${f.message === null ? "error.txt" : "error.json"}` },
+      resource: { type: "file", host, factory, file_path: `${STATIONS_DIR}/${f.dir}/${f.message === null ? "error.txt" : "error.json"}` },
     });
 
   // Blanks (no log yet, no error) are undefined, which sorts them last either way.

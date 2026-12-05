@@ -10,7 +10,7 @@
  * the id. `failures` and `housekeeping` cover every factory on the host unless
  * `factory` is set; `error_key` pre-filters Failures to one group.
  * `terminal.session` is a client-made id, so one folder can have several
- * terminal tabs; `dir` is relative to temp/stations/.
+ * terminal tabs; `dir` is relative to the station folders (`STATIONS_DIR`).
  *
  * @typedef {(
  *   | { type: 'factory',           host: string, factory: string }
@@ -27,6 +27,13 @@
  *   | { type: 'terminal',         host: string, factory: string, dir?: string, session: string }
  * )} ResourceId
  */
+
+/**
+ * The station folders, relative to a factory's root (lib-factory 0.52 or later). A `file`
+ * resource's `file_path` starts with it; the Rust side finds the folders on a factory not yet
+ * restarted on 0.52 (`temp/stations/`).
+ */
+export const STATIONS_DIR = ".factory/stations";
 
 /**
  * Stable string form for use as a Map/Set key. Array (not object) so JSON
@@ -187,11 +194,11 @@ export function resourceToDiskPath(id, factory_root) {
     case "factory":
       return factory_root;
     case "station":
-      return `${factory_root}/temp/stations/${id.station}`;
+      return `${factory_root}/${STATIONS_DIR}/${id.station}`;
     case "bin":
-      return `${factory_root}/temp/stations/${id.station}/${id.bin}`;
+      return `${factory_root}/${STATIONS_DIR}/${id.station}/${id.bin}`;
     case "workpiece":
-      return `${factory_root}/temp/stations/${id.station}/${id.bin}/${id.workpiece}`;
+      return `${factory_root}/${STATIONS_DIR}/${id.station}/${id.bin}/${id.workpiece}`;
     case "file": {
       const idx = id.file_path.lastIndexOf("/");
       const parent = idx === -1 ? "" : id.file_path.slice(0, idx);
@@ -218,7 +225,7 @@ export function resourceToDiskPath(id, factory_root) {
  * lazy-fetched via the TreeNode's own useEffect once its `expanded` flag
  * flips — we just have to put the keys in the expanded set.
  *
- * For `file` resources we parse `temp/stations/<station>/<bin>/<workpiece>/…`
+ * For `file` resources we parse `.factory/stations/<station>/<bin>/<workpiece>/…`
  * from `file_path` to recover the deeper context, and call `listLines`
  * once to map the station back to its line (the file ResourceId itself
  * doesn't carry a line).
@@ -301,9 +308,10 @@ async function ancestorsOf(resource) {
       return out;
     case "file": {
       // File path shape we care about:
-      //   temp/stations/<station>/<bin>/<workpiece>/<name>
+      //   .factory/stations/<station>/<bin>/<workpiece>/<name>
+      // (temp/stations/… in a tab saved before lib-factory 0.52)
       const m = resource.file_path.match(
-        /^temp\/stations\/([^/]+)\/([^/]+)\/([^/]+)\//,
+        /^(?:\.factory|temp)\/stations\/([^/]+)\/([^/]+)\/([^/]+)\//,
       );
       push_factory();
       if (!m) return out;
@@ -451,7 +459,7 @@ export async function resolveChildren(id) {
  *
  * @param {string} host
  * @param {string} factory
- * @param {string} [dir] - relative to temp/stations/
+ * @param {string} [dir] - relative to the station folders
  * @returns {ResourceId}
  */
 export function newTerminal(host, factory, dir) {

@@ -16,7 +16,7 @@ tab becomes active
    → invoke("show_line", {host, factory, line})
    → Source::Ssh → ssh -o ControlMaster=auto … -- <alias> 'node --input-type=module -'
         stdin  = probe.js + main(<query>)
-        remote = node starts, walks temp/stations + .orchestrator, prints JSON, exits
+        remote = node starts, walks .factory/stations + .factory/factory.json, prints JSON, exits
    → view renders
 tab becomes inactive
    → View<X> unmounts → data is gone
@@ -51,13 +51,13 @@ This is the counterpart of VS Code's text models. It needs no Rust or probe chan
 VS Code also keeps each editor's **view state** (scroll, folding, selection) across tab switches. control-room gets the same by keeping inactive tabs mounted but hidden. Data tabs are hidden in React's `<Activity>`, which pauses their fetching and polling until shown, when they catch up. Terminal and logs tabs stay fully running while hidden, so a shell session or log tail survives a switch.
 
 ### 2. Push change events (later)
-- **Local:** watch each factory's `temp/stations` and `.orchestrator` with the `notify` crate.
+- **Local:** watch each factory's `.factory/` folder with the `notify` crate.
 - **Remote:** run one long-lived `ssh <alias> node -` per host with the probe in watch mode (`fs.watch(root, { recursive: true })`). It writes one debounced JSON line per change to stdout. This keeps the "nothing installed on the host" property.
 - Rust emits `factory-changed { host, factory, paths }`. The cache marks matching keys stale and refetches only those that a mounted view is reading. The process lifecycle matches the pm2 log tail: managed state, killed when the window closes.
 - Once this works, `counts-store` polling can become a fallback for when the watcher is down.
 
 Caveats:
-- Recursive `fs.watch` on Linux needs Node 20 or later and uses one inotify watch per directory, so large `temp/stations` trees can hit `fs.inotify.max_user_watches`. The fallback is a cheap "stamp" query (bin-directory mtimes) polled every few seconds.
+- Recursive `fs.watch` on Linux needs Node 20 or later and uses one inotify watch per directory, so large `.factory/stations` trees can hit `fs.inotify.max_user_watches`. The fallback is a cheap "stamp" query (bin-directory mtimes) polled every few seconds.
 - The watch mode belongs in al-control's `src/probe.js` first, then gets copied here (probe parity).
 
 ### 3. One persistent process per host (later, if needed)

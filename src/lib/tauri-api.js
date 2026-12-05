@@ -162,7 +162,7 @@ export async function openUrl(url) {
  * @property {string} terminal
  * @property {MonitorStationBinRow[]} stations
  * @property {MonitorLineSummary} summary
- * @property {string | null} orchestrator - `<url>/orgs/<org>` from .orchestrator/factory.json
+ * @property {string | null} orchestrator - `<url>/orgs/<org>` from .factory/factory.json
  */
 
 /**
@@ -183,7 +183,7 @@ export async function openUrl(url) {
  * @property {boolean} is_terminal
  * @property {Object<string, string[]>} bins
  * @property {MonitorStationDef | null} def
- * @property {string | null} orchestrator - `<url>/orgs/<org>` from .orchestrator/factory.json
+ * @property {string | null} orchestrator - `<url>/orgs/<org>` from .factory/factory.json
  */
 
 /**
@@ -220,7 +220,7 @@ export async function openUrl(url) {
  * @property {Object<string, any> | null} error - the folder's error.json, whole
  * @property {string | null} error_key - al-control's grouping key for `error`
  * @property {MonitorFileEntry[]} files - every file in the folder, recursively
- * @property {string | null} orchestrator - `<url>/orgs/<org>` from .orchestrator/factory.json
+ * @property {string | null} orchestrator - `<url>/orgs/<org>` from .factory/factory.json
  */
 
 /**
@@ -324,7 +324,7 @@ export async function readFile(host, factory, file_path) {
 
 /**
  * The factory's org on the orchestrator, `<url>/orgs/<org>`, from its
- * `.orchestrator/factory.json`, which its session writes at start; null before that.
+ * `.factory/factory.json`, which its session writes at start; null before that.
  *
  * @param {string} host
  * @param {string} factory - name in the central config
@@ -569,7 +569,7 @@ export async function readFileBytes(host, factory, file_path) {
  * as an `ssh -t` session on a remote host.
  * @param {string} host
  * @param {string} factory
- * @param {string} [dir] - relative to temp/stations/, e.g. `BK-DI5/failed/bkdi-35`
+ * @param {string} [dir] - relative to the station folders, e.g. `BK-DI5/failed/bkdi-35`
  * @returns {Promise<void>}
  */
 export async function openTerminal(host, factory, dir) {
@@ -585,7 +585,7 @@ export async function openTerminal(host, factory, dir) {
  * @param {Object} opts
  * @param {string} opts.host
  * @param {string} opts.factory
- * @param {string} [opts.dir] - relative to temp/stations/
+ * @param {string} [opts.dir] - relative to the station folders
  * @param {number} opts.cols
  * @param {number} opts.rows
  * @param {(bytes: Uint8Array) => void} opts.onData
@@ -676,7 +676,7 @@ export async function hostCounts(host) {
  * @property {string} line
  * @property {string} station
  * @property {string} id
- * @property {string} dir - relative to temp/stations/
+ * @property {string} dir - relative to the station folders
  * @property {string | null} failed_at
  * @property {string | null} name
  * @property {string | number | null} code

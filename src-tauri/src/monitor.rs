@@ -186,7 +186,7 @@ pub fn parse_events(raw: &[serde_json::Value]) -> Vec<LogEvent> {
         .collect()
 }
 
-/// A workpiece's dir relative to temp/stations/ — the form Source queries
+/// A workpiece's dir relative to the station folders — the form Source queries
 /// take. Uses `pos.subpath` so sub-bin layouts resolve; falls back to the id.
 pub fn workpiece_rel_dir(pos: &Position, workpiece_id: &str) -> String {
     let sub = if pos.subpath.is_empty() { workpiece_id } else { &pos.subpath };

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
 import { fetchFile, openInFinder, openTerminal, openUrl, showError } from "@/lib/tauri-api";
 import { workpieceRequest } from "@/lib/clear-actions";
-import { newTerminal } from "@/lib/resource-id";
+import { newTerminal, STATIONS_DIR } from "@/lib/resource-id";
 import { formatBytes, formatDateTime, plural } from "@/lib/format";
 import { useClear } from "@/state/clear-context";
 import { useTabs } from "@/state/tabs-context";
@@ -105,7 +105,7 @@ export default function ViewWorkpiece({ resource }) {
               error_key={data.error_key}
               others={others.data}
               files={data.files.map((f) => f.name)}
-              onOpenFile={(name) => openFile(`temp/stations/${pos?.station}/${pos?.bin}/${pos?.subpath || resource.workpiece}/${name}`)}
+              onOpenFile={(name) => openFile(`${STATIONS_DIR}/${pos?.station}/${pos?.bin}/${pos?.subpath || resource.workpiece}/${name}`)}
               onOpenOthers={() =>
                 dispatch({
                   type: "open_tab",
@@ -159,7 +159,7 @@ export default function ViewWorkpiece({ resource }) {
                           {ev.wr} ↗
                         </button>
                       ) : (
-                        <span title={'Add .orchestrator/factory.json — { "orchestrator_url": …, "org": … } — to link work records'}>{ev.wr}</span>
+                        <span title={'Add .factory/factory.json — { "orchestrator_url": …, "org": … } — to link work records'}>{ev.wr}</span>
                       )}
                     </td>
                   </tr>

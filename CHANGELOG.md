@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Simplify stage 9, expand: station folders are read from `.factory/stations/` and the
+  definitions from `.factory/factory.json` (al-control 0.9.0's probe, lib-factory 0.52). A factory
+  not yet restarted on 0.52 is still read from `temp/stations/` and `.orchestrator/factory.json`.
+  Workpiece files are named `.factory/stations/…`; a tab saved with `temp/stations/…` still opens.
+  The workpiece folder and terminal paths come from where the folders are on the host; "Copy path"
+  on a local factory not yet restarted shows the `.factory/` path.
+
 ## [0.5.0] - 2026-12-05
 
 ### Changed

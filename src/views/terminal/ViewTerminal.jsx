@@ -15,7 +15,7 @@ import {
   showError,
   writeTerminal,
 } from "@/lib/tauri-api";
-import { resourceIdToString } from "@/lib/resource-id";
+import { resourceIdToString, STATIONS_DIR } from "@/lib/resource-id";
 import { useConfig } from "@/state/config-context";
 import { useTabVisible } from "@/state/tab-visible";
 import { setTabAttention } from "@/state/tab-attention";
@@ -219,7 +219,7 @@ export default function ViewTerminal({ resource }) {
   }, [visible]);
 
   const where = resource.dir
-    ? `temp/stations/${resource.dir}`
+    ? `${STATIONS_DIR}/${resource.dir}`
     : resource.factory;
   const ended = status.kind === "exited" || status.kind === "error";
 
