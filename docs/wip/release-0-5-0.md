@@ -1,6 +1,6 @@
 # Release 0.5.0 and install it on the Mac
 
-## Status: IN PROGRESS (~30%)
+## Status: IN PROGRESS (~60%)
 ## Priority: P1: CI on main is red, and the installed app (0.3.1) predates the conveyor.from housekeeping
 ## Bet: assembly-line-public
 
@@ -16,24 +16,24 @@ Turn CI green, release the ten commits since v0.4.3 as 0.5.0, and replace the 0.
 
 ## Proposed Solution
 
-Bump the pin to 0.8.0, which makes the check pass with no change to `probe.js`. Release as **0.5.0** (minor: a breaking change before 1.0). The release workflow builds a draft from the `v0.5.0` tag; publish it like the earlier ones, then install the universal `.dmg` from it. The build isn't notarized (`macos-signing-notarization.md`), so the download's quarantine flag is removed on install.
+Bump the pin to 0.8.0, which makes the check pass with no change to `probe.js`. Release as **0.5.0** (minor: a breaking change before 1.0). The release workflow builds a draft from the `v0.5.0` tag; publish it like the earlier ones, then install it with `install.sh`, which takes the universal `.app` from the latest release by curl, so it isn't quarantined (the build isn't notarized: `macos-signing-notarization.md`).
 
 ## Implementation Phases
 
-### Phase 1: CI green 🔄
+### Phase 1: CI green ✅
 - [x] Pin `@assemblyline/al-control` 0.8.0, `npm install`
 - [x] `npm run check:probe`, `npm test`, `npm run typecheck`, `cargo test` pass locally
-- [ ] Commit, push, CI green
+- [x] Commit, push, CI green
 
-### Phase 2: Release 0.5.0 ❌
-- [ ] CHANGELOG `[0.5.0]` from the commits since v0.4.3
-- [ ] Version 0.5.0 in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json`
+### Phase 2: Release 0.5.0 🔄
+- [x] CHANGELOG `[0.5.0]` from the commits since v0.4.3
+- [x] Version 0.5.0 in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json`
 - [ ] Commit `chore: release 0.5.0`, tag `v0.5.0`, push; CI and Release workflows green
 - [ ] Publish the draft release
 
 ### Phase 3: Install on this Mac ❌
-- [ ] Download the macOS `.dmg` from the release, replace `/Applications/Control Room.app`
-- [ ] Remove quarantine; the app opens and reports 0.5.0
+- [ ] `install.sh` replaces `/Applications/Control Room.app`
+- [ ] The app opens and reports 0.5.0
 
 ## Related Files
 

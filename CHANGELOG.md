@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Changed
+
+- **Breaking:** lines come from the factory session's generated `.orchestrator/factory.json`
+  (al-control 0.8.0's probe), ordered by each station's `conveyor.from`. A factory shows no
+  lines until its session has started on lib-factory 0.50 or later, which writes that file.
+- **Breaking:** Clear skips a bin that a station's `conveyor.from` takes from, and no longer
+  reads `lib-factory:move_files` steps (gone in lib-factory 0.40). The drained-bin tooltip names
+  the conveyor.
+- The bin, factory, factories and files tables sort on every column. A bin sorts newest first,
+  lists orphaned folders in their own table and pages past 30 workpieces; a row's id opens it from
+  the keyboard.
+
 ## [0.4.3] - 2026-11-11
 
 ### Fixed
