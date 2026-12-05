@@ -159,7 +159,7 @@ export default function ViewWorkpiece({ resource }) {
                           {ev.wr} ↗
                         </button>
                       ) : (
-                        <span title={'Add .factory/factory.json — { "orchestrator_url": …, "org": … } — to link work records'}>{ev.wr}</span>
+                        <span title="Start the factory session to link work records">{ev.wr}</span>
                       )}
                     </td>
                   </tr>
