@@ -7,7 +7,7 @@ control-room's Failures and Housekeeping tabs do what `al-control workpieces err
 | Rule | al-control | control-room | Checked by |
 |---|---|---|---|
 | Error key | `src/utils/failures.js` `errorKey` | `failures.rs` `error_key` (scanner; no regex crate, and the path rule needs a lookbehind) | its test vectors; `cargo test -- --ignored error_key_parity` runs `errorKey` with node over every real failure and expects identical keys |
-| Orphaned failures (failed folder, no `pointer.json`) | probe `state.orphans`; `count` adds to FAILED; `errors` lists | the same probe's `state.orphans` (`failures.rs`); rail failed counts; Failures group; failed bin rows | One probe: `src-tauri/resources/probe.js` is al-control's, byte for byte (`npm run check:probe`) |
+| Orphaned failures (failed folder, no `pointer.json` and no `bin.json`) | probe `state.orphans`; `count` adds to FAILED; `errors` lists | the same probe's `state.orphans` (`failures.rs`); rail failed counts; Failures group; failed bin rows | One probe: `src-tauri/resources/probe.js` is al-control's, byte for byte (`npm run check:probe`) |
 | Clearable | `done` anywhere, terminal `output` | `housekeeping.rs` `clearable_bins` | `plan_every_host` totals = `clear --bin done/finished` dry runs on every real factory |
 | Skipped | config `keep`; a station's `conveyor.from` bins (first two segments) | `skip_for`, `drained_bins` | unit tests |
 | Age | probe `ages`: later of folder and `log.jsonl` mtime | `Source::ages`, the same probe query | One probe |
