@@ -111,10 +111,22 @@ function readDefs(root) {
 }
 
 /**
- * How many folders are looked at before a level is called unknown. Three, so
- * one or two folders left behind by accident cannot speak for the level.
+ * How many folders are looked at before a level is called unknown. Five,
+ * spread across the listing, so neither a folder left behind by accident nor
+ * a folder half-built by a live factory can speak for the level.
  */
-const LEVEL_SAMPLE = 3;
+const LEVEL_SAMPLE = 5;
+
+/**
+ * Evenly spaced positions in a list of `length` items, ends included.
+ * @param {number} length
+ * @param {number} count
+ * @returns {number[]}
+ */
+function spreadIndexes(length, count) {
+  if (length <= count) return Array.from({ length }, (_, i) => i);
+  return Array.from({ length: count }, (_, i) => Math.round((i * (length - 1)) / (count - 1)));
+}
 
 /**
  * What a bin level holds, from a sample of its folders.
@@ -122,8 +134,15 @@ const LEVEL_SAMPLE = 3;
  * A level holds workpieces or sub-bins, never both
  * (https://assemblyline.sh/docs/method/bins). A workpiece carries
  * `pointer.json`; a sub-bin carries `bin.json`. So one folder answers for all
- * of them, and a bin of 180,000 costs one readdir and three stats instead of
+ * of them, and a bin of 180,000 costs one readdir and five stats instead of
  * 180,000 stats.
+ *
+ * The sample is spread across the listing rather than taken from the front. A
+ * live factory churns one end of a bin: the conveyor merges a folder in place
+ * when a folder of that name is already there, and a station copies one into
+ * `doing/`, and neither is atomic. A folder caught mid-build carries no
+ * marker yet and would say nothing about the level. Folders away from the
+ * churn are quiet.
  *
  * `unknown` means no sampled folder carried either marker. The caller then
  * looks at every folder, which is always correct and merely slow.
@@ -133,8 +152,8 @@ const LEVEL_SAMPLE = 3;
  * @returns {'workpieces'|'sub-bins'|'unknown'}
  */
 function classifyLevel(dir, names) {
-  for (const name of names.slice(0, LEVEL_SAMPLE)) {
-    const child = path.join(dir, name);
+  for (const i of spreadIndexes(names.length, LEVEL_SAMPLE)) {
+    const child = path.join(dir, names[i]);
     if (fs.existsSync(path.join(child, 'pointer.json'))) return 'workpieces';
     if (fs.existsSync(path.join(child, 'bin.json'))) return 'sub-bins';
   }
@@ -191,7 +210,7 @@ function scanBinWorkpieces(bin_dir, orphans) {
     }
 
     if (!orphans) {
-      console.error(`Warning: ${dir} holds neither a workpiece nor a sub-bin in its first ${LEVEL_SAMPLE} folders; reading all ${names.length}. A bin level holds workpieces or sub-bins, never both.`);
+      console.error(`Warning: ${dir} holds neither a workpiece nor a sub-bin in ${LEVEL_SAMPLE} folders sampled across it; reading all ${names.length}. A bin level holds workpieces or sub-bins, never both.`);
     }
     for (const name of names) {
       const child_dir = path.join(dir, name);

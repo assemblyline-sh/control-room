@@ -32,7 +32,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@assemblyline/al-control": "^0.11.0",
+    "@assemblyline/al-control": "^0.11.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@tauri-apps/cli": "^2.1.0",
     "@types/react": "^19.3.0",
