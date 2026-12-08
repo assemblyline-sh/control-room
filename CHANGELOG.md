@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-09
+
+### Changed
+- The bundled probe is al-control 0.11.1's. It reads a bin level from a sample spread
+  across it, instead of one `existsSync` per workpiece folder. A bin level holds workpieces
+  or sub-bins and never both, so one folder answers for all of them. On a factory holding
+  609,201 workpiece folders, the walk behind the `counts` query the rail polls fell from
+  46.4 s to about 1.3 s. The rail polls every couple of seconds, so this is the query that
+  paid the old cost most often.
+- A marked sub-bin in a `failed/` bin is no longer counted as an orphaned failure. It
+  carries a `bin.json`, which the probe now reads. This affects the rail's failed counts,
+  the Failures group and the failed bin rows.
+
 ## [0.6.0] - 2026-12-05
 
 ### Changed
