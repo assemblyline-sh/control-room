@@ -63,7 +63,9 @@ mod tests {
                 for st in &l.stations {
                     put(&mut out, "show_station", json!({ "host": h, "factory": wn, "line": l.code, "station": st }), tauri::async_runtime::block_on(mc::show_station(h.clone(), wn.clone(), l.code.clone(), st.clone())));
                     for bin in ["input", "doing", "output", "failed", "done"] {
-                        let r = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into()));
+                        let ids = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), Some(false)));
+                        put(&mut out, "list_bin_workpieces", json!({ "host": h, "factory": wn, "station": st, "bin": bin, "events": false }), ids);
+                        let r = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), None));
                         if bin == "failed" || bin == "done" || bin == "output" {
                             if let Ok(rows) = &r {
                                 for row in rows.iter().take(3) {

@@ -274,10 +274,11 @@ export async function showStation(host, factory, line, station) {
  * @param {string} factory - name in the central config
  * @param {string} station
  * @param {string} bin
+ * @param {boolean} [events] - false: ids only, `last_event` null (reads no logs)
  * @returns {Promise<MonitorWorkpieceRow[]>}
  */
-export async function listBinWorkpieces(host, factory, station, bin) {
-  return invoke("list_bin_workpieces", { host, factory, station, bin });
+export async function listBinWorkpieces(host, factory, station, bin, events = true) {
+  return invoke("list_bin_workpieces", events ? { host, factory, station, bin } : { host, factory, station, bin, events: false });
 }
 
 /**

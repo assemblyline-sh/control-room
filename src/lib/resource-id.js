@@ -401,7 +401,7 @@ export async function resolveChildren(id) {
       }));
     }
     case "bin": {
-      const rows = await listBinWorkpieces(id.host, id.factory, id.station, id.bin);
+      const rows = await listBinWorkpieces(id.host, id.factory, id.station, id.bin, false);
       return rows.map((row) => ({
         type: "workpiece",
         host: id.host,

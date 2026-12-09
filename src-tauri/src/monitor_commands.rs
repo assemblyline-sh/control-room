@@ -184,18 +184,27 @@ pub struct WorkpieceRow {
     pub last_event: Option<LogEvent>,
 }
 
+/// A bin's workpieces, with each one's last log event unless `events` is
+/// `Some(false)`: the rail needs only ids, and the events read every
+/// workpiece's log.jsonl.
 #[tauri::command]
 pub async fn list_bin_workpieces(
     host: String,
     factory: String,
     station: String,
     bin: String,
+    events: Option<bool>,
 ) -> Result<Vec<WorkpieceRow>, CommandError> {
     let source = Source::for_factory(&host, &factory)?;
     let state = source.state()?;
     let Some(Some(listing)) = state.bins.get(&station).and_then(|b| b.get(&bin)) else {
         return Ok(Vec::new());
     };
+    if events == Some(false) {
+        let mut rows: Vec<WorkpieceRow> = listing.keys().map(|id| WorkpieceRow { id: id.clone(), last_event: None }).collect();
+        rows.sort_by(|a, b| a.id.cmp(&b.id));
+        return Ok(rows);
+    }
     // One logs call for the whole bin — one round trip on a remote host.
     let dirs: Vec<String> = listing.values().map(|sub| format!("{}/{}/{}", station, bin, sub)).collect();
     let logs = source.logs(&dirs)?;
