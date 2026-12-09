@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: NOT STARTED
+## Status: IN PROGRESS (~20%)
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -125,9 +125,8 @@ deleted. Today one refusal deletes nothing. The outcome text already handles a p
 clear across factories ("Deleted …; X refused. Stopped there."), and the same wording works
 for a partial clear inside one factory.
 
-**Cost to watch:** every chunk re-reads the factory (`floor`) to re-check its paths. With
-the chunk sizes below that is 5 to 50 reads, about 1 to 4 s each on this factory. This
-needs measuring on the laptop before choosing a size.
+**Chunk size:** 5,000. Every chunk re-reads the factory (`floor`) to re-check its paths,
+so a 258,856 clear makes 52 reads. Measure that cost on the laptop.
 
 ### 3. The bin view loads one page of rows
 
@@ -150,11 +149,9 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 
 ## Open questions (for Alex)
 
-1. **Phase 2, chunk size.** 5,000 gives frequent progress but 52 re-checks of the factory.
-   25,000 gives 11. Measure both on the laptop and pick one?
-2. **Phase 2, partial clear.** Is it acceptable that a refused chunk leaves earlier chunks
-   deleted? The alternative keeps the current check-everything-first in one call. That
-   gives all-or-nothing, but no progress.
+1. ~~**Phase 2, chunk size.**~~ Decided 2026-12-09 (Alex): 5,000 per chunk.
+2. ~~**Phase 2, partial clear.**~~ Decided 2026-12-09 (Alex): a refused chunk stops the
+   clear, and the chunks before it stay deleted.
 3. **Phase 4, "oldest" with no age filter.** Drop the note, take it from a sample of a few
    workpieces (an estimate, not the true oldest), or keep stat'ing everything just for the
    note?
@@ -164,16 +161,16 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 
 ## Implementation Phases
 
-### Phase 1: One read at a time per query ❌
-- [ ] `use-fetcher.js`: while a fetch is running for a key, a signal change records "fetch
+### Phase 1: One read at a time per query 🔄
+- [x] `use-fetcher.js`: while a fetch is running for a key, a signal change records "fetch
       again" instead of starting a fetch; the running fetch's result is kept, then one
       more fetch runs
-- [ ] Tests in `tests/` for: a change during a fetch starts no second fetch, the follow-up
+- [x] Tests in `tests/use-fetcher.test.mjs` for: a change during a fetch starts no second fetch, the follow-up
       fetch runs once, an epoch bump (after a clear) still forces a fetch
 - [ ] Check on the laptop: with a busy bin's tab open, at most one probe per tab runs
 
 ### Phase 2: Delete in chunks with progress and Cancel ❌
-- [ ] Decide open questions 1 and 2
+- [x] Decide open questions 1 and 2
 - [ ] `ClearDialog.runClear`: send chunks; show progress; Cancel stops after the current chunk
 - [ ] Outcome text for a clear stopped part way through one factory
 - [ ] Measure on the laptop: time per chunk and the whole delete, against today's 90 to

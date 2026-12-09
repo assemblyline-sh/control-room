@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { getDataEpoch, useDataEpoch } from "@/state/data-epoch";
+import { getDataEpoch, useDataEpoch } from "../state/data-epoch.js";
 
 /**
  * Data hook backed by a window-wide cache keyed by query, so a tab that
@@ -11,9 +11,10 @@ import { getDataEpoch, useDataEpoch } from "@/state/data-epoch";
  * under an older data epoch (state/data-epoch.js), or read with other
  * `signals`. A hidden tab (TabContent's <Activity>) unsubscribes and stops
  * revalidating; it catches up when shown. Concurrent reads of one key share
- * one call. Entries no hook is reading are kept, oldest dropped beyond
- * MAX_IDLE, so a tab hidden for hours still shows its data the moment it's
- * shown. See docs/wip/tab-data-cache.md.
+ * one call, and a change while one is in flight waits for it. Entries no hook
+ * is reading are kept, oldest dropped beyond MAX_IDLE, so a tab hidden for
+ * hours still shows its data the moment it's shown. See
+ * docs/wip/tab-data-cache.md.
  */
 
 const FRESH_MS = 10_000;
@@ -34,6 +35,7 @@ const MAX_IDLE = 100;
  * @property {Snapshot} snapshot - replaced, never mutated (useSyncExternalStore)
  * @property {Set<() => void>} listeners
  * @property {{ id: number, epoch: number, signals: string } | null} in_flight
+ * @property {{ fetcher: () => Promise<unknown>, signals: string } | null} queued - runs when in_flight settles
  * @property {number} next_id
  * @property {number | null} idle_since - when the last reader left; null while read
  */
@@ -49,7 +51,7 @@ function getEntry(key) {
   let entry = cache.get(key);
   if (!entry) {
     // Starts as EMPTY (fetching): an entry is only created for a mounting hook, whose effect fetches it.
-    entry = { snapshot: EMPTY, listeners: new Set(), in_flight: null, next_id: 0, idle_since: null };
+    entry = { snapshot: EMPTY, listeners: new Set(), in_flight: null, queued: null, next_id: 0, idle_since: null };
     cache.set(key, entry);
   }
   return entry;
@@ -65,32 +67,41 @@ function update(entry, patch) {
 }
 
 /**
- * Fetch `key` unless an equivalent call is in flight (`force` always fetches:
- * a refresh after a write must not join a call that started before it). A
+ * Fetch `key`, one call at a time. While a call is in flight, a request with
+ * other signals or a newer epoch waits and runs once that call settles; only
+ * the latest waiting request runs. Starting a call per change instead piled up
+ * probes on a big bin whose count moved on every poll, each reading the disk
+ * the others needed (docs/wip/clear-a-big-bin.md). `force` always fetches: a
+ * refresh after a write must not join a call that started before it, and a
  * newer call supersedes an older one's result.
  * @param {string} key
  * @param {() => Promise<unknown>} fetcher
  * @param {string} signals
  * @param {boolean} [force]
  */
-function revalidate(key, fetcher, signals, force = false) {
+export function revalidate(key, fetcher, signals, force = false) {
   const entry = getEntry(key);
   const epoch = getDataEpoch();
-  if (!force && entry.in_flight && entry.in_flight.epoch === epoch && entry.in_flight.signals === signals) return;
+  if (!force && entry.in_flight) {
+    const same = entry.in_flight.epoch === epoch && entry.in_flight.signals === signals;
+    entry.queued = same ? null : { fetcher, signals };
+    return;
+  }
+  entry.queued = null;
   const id = ++entry.next_id;
   entry.in_flight = { id, epoch, signals };
   update(entry, { fetching: true });
+  /** @param {Partial<Snapshot>} patch */
+  const settle = (patch) => {
+    if (entry.in_flight?.id !== id) return;
+    entry.in_flight = null;
+    update(entry, patch);
+    const next = entry.queued;
+    if (next) revalidate(key, next.fetcher, next.signals);
+  };
   fetcher().then(
-    (data) => {
-      if (entry.in_flight?.id !== id) return;
-      entry.in_flight = null;
-      update(entry, { data, error: null, fetched_at: Date.now(), epoch, signals, fetching: false });
-    },
-    (err) => {
-      if (entry.in_flight?.id !== id) return;
-      entry.in_flight = null;
-      update(entry, { error: String(err), fetching: false });
-    },
+    (data) => settle({ data, error: null, fetched_at: Date.now(), epoch, signals, fetching: false }),
+    (err) => settle({ error: String(err), fetching: false }),
   );
 }
 
