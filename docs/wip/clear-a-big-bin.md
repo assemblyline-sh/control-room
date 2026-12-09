@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: IN PROGRESS (~85%)
+## Status: IN PROGRESS (~90%): what's left is checking on the laptop
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -229,8 +229,9 @@ Decided 2026-12-09 (Alex): go ahead, and JS sends the line.
 - [x] Alex approves the al-control change and its release
 - [x] al-control: `lines` with `counts: false`; test; docs; CHANGELOG; `v0.12.0` tagged
       and pushed (`8e27735`)
-- [ ] `npm publish` of al-control 0.12.0 (needs Alex's npm login)
-- [ ] Bump the pin here; `npm run check:probe -- --copy`
+- [x] `npm publish` of al-control 0.12.0
+- [x] Bump the pin here; `npm run check:probe -- --copy`. The floor's probe run on the
+      258,856 test factory: 563 ms → 310 ms
 - [x] `floor_of(line)`; `plan_clear` and `clear_in` use it; scopes and `clearWorkpieces`
       carry the line; test `a_line_hint_reads_that_line_and_a_wrong_one_is_refused`
 - [ ] Measure the plan and the clear on the laptop before and after

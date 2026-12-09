@@ -800,10 +800,23 @@ export function summarizeCounts(line, counts) {
 /**
  * The `lines` query: every line with its stations in order, terminal, live bin
  * counts and summary, from one read of the factory. Counts only, no workpiece
- * ids, so it stays small enough to poll.
+ * ids, so it stays small enough to poll. With `counts: false` it reads the
+ * definitions alone and returns each line's shape (no counts, orphans or
+ * summary): a caller that already reads the bins with `state` needs only the
+ * order and the terminal, and the count is a second walk of every bin.
  * @param {string} root
+ * @param {boolean} [with_counts]
  */
-function readLines(root) {
+function readLines(root, with_counts = true) {
+  if (!with_counts) {
+    const { stations, lines: line_defs, factory, source } = readDefs(root);
+    const lines = {};
+    for (const [code, line] of Object.entries(groupLines(stations))) {
+      const def = line_defs[code] ?? {};
+      lines[code] = { code, name: def.name ?? null, location: def.location ?? null, stations: line.stations, terminal: line.terminal };
+    }
+    return { factory, source, lines };
+  }
   const { stations, lines: line_defs, factory, source, bins, orphans } = readState(root);
   /** @type {Object<string, Object<string, number|null>>} */
   const counts = {};
@@ -836,7 +849,7 @@ function readLines(root) {
 /**
  * @typedef {{type: 'defs', path: string}
  *   | {type: 'state', path: string, line?: string}
- *   | {type: 'lines', path: string}
+ *   | {type: 'lines', path: string, counts?: boolean}
  *   | {type: 'logs', path: string, dirs: string[]}
  *   | {type: 'errors', path: string, dirs: string[]}
  *   | {type: 'ages', path: string, dirs: string[]}
@@ -865,7 +878,7 @@ export function runQuery(query) {
     }
     case 'lines': {
       const root = requireFactoryRoot(query.path);
-      return { root, ...readLines(root) };
+      return { root, ...readLines(root, query.counts !== false) };
     }
     case 'logs': {
       const root = requireFactoryRoot(query.path);
