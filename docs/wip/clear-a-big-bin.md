@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: IN PROGRESS (~75%)
+## Status: IN PROGRESS (~85%)
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -200,7 +200,7 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 - [x] Test `no_age_filter_reads_no_ages`; `age_filter_keeps_recent_folders` covers the filter
 - [ ] `cargo test` (no Rust toolchain on `alex-linux-pc`: CI or the Mac)
 
-### Phase 5: The plan reads only its line ❌
+### Phase 5: The plan reads only its line 🔄
 
 Found while starting it: passing `line` to `state` alone saves only half. `floor` also
 sends the `lines` query for station order and terminals, and `readLines` calls `readState`
@@ -210,22 +210,29 @@ Rust (CLAUDE.md: they come from the probe), so the fix starts in al-control.
 The biggest gain is in the clear, not the plan: `clear_in` runs `floor` once per chunk, so
 52 full reads for this bin.
 
-Proposed, for Alex to approve (it needs an al-control release on npm):
+Decided 2026-12-09 (Alex): go ahead, and JS sends the line.
 
-- **al-control:** the `lines` query takes `counts: false`. It then builds lines from the
-  definitions alone (`groupLines(defs.stations)`), with no bin scan. Default unchanged.
-- **control-room `floor`:** takes an optional line. It sends `state` with that line and
-  `lines` with `counts: false`, and keeps only that line in the joined result.
-- **Which line:** `plan_clear` knows it for a line scope. For a bin or workpiece scope,
-  and in `clear_in`, it doesn't: the station is known, its line isn't. Either JS sends
-  the line as a hint (a wrong one only makes the dirs unknown, so they are refused), or
-  Rust asks the probe for `defs` first (one more probe run, one more ssh round trip on
-  a remote host). To decide.
+- **al-control 0.12.0:** the `lines` query takes `counts: false` and returns each line's
+  shape from the definitions alone. 377 ms → under 1 ms on the 258,856 test factory.
+- **`floor` never needed the counts.** `join_lines` takes only order and terminal, so every
+  `floor` (plan, clear, failures, the monitor views) now asks for the shape alone: the
+  factory's bins are walked once, not twice. `floor_of(line)` also reads only that
+  line's bins and returns that line alone.
+- **The line from JS:** bin and workpiece scopes carry `line`; `plan_clear` reads one line
+  when every scope names the same one. `clear_workpieces` takes `line` when all of a
+  factory's dirs are on one line, so each chunk's re-check reads only its bins. An empty
+  line means unknown: read every line. A wrong one finds no such station: refused.
+- **Order of release:** the control-room code works with the 0.11.1 probe too (it ignores
+  `counts: false`, and `LineShape` skips the counts), so it ships first; the pin moves
+  once 0.12.0 is on npm.
 
-- [ ] Alex approves the al-control change and its release
-- [ ] al-control: `lines` with `counts: false`; tests; release
+- [x] Alex approves the al-control change and its release
+- [x] al-control: `lines` with `counts: false`; test; docs; CHANGELOG; `v0.12.0` tagged
+      and pushed (`8e27735`)
+- [ ] `npm publish` of al-control 0.12.0 (needs Alex's npm login)
 - [ ] Bump the pin here; `npm run check:probe -- --copy`
-- [ ] `floor` by line; `plan_clear` and `clear_in` use it
+- [x] `floor_of(line)`; `plan_clear` and `clear_in` use it; scopes and `clearWorkpieces`
+      carry the line; test `a_line_hint_reads_that_line_and_a_wrong_one_is_refused`
 - [ ] Measure the plan and the clear on the laptop before and after
 
 ## Known limitations, not planned

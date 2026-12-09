@@ -56,7 +56,7 @@ export default function ViewWorkpiece({ resource }) {
           <button
             type="button"
             style={dangerButtonStyle}
-            onClick={() => open_clear(workpieceRequest(resource.host, resource.factory, pos.station, pos.bin, resource.workpiece))}
+            onClick={() => open_clear(workpieceRequest(resource.host, resource.factory, pos.line, pos.station, pos.bin, resource.workpiece))}
           >
             Delete workpiece…
           </button>

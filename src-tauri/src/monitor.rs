@@ -14,7 +14,7 @@
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 
-use crate::source::{Lines, RawState};
+use crate::source::{LineShape, RawState};
 
 // Most-advanced first — see resolve_position.
 pub const LIVE_PRIORITY: &[&str] = &["output", "doing", "input", "failed"];
@@ -85,9 +85,8 @@ pub struct LineState {
 /// Line states for a factory: stations in order and terminal from the probe's
 /// `lines` query (al-control's line model), each station's bins with
 /// workpiece ids from `state`.
-pub fn join_lines(state: &RawState, lines: &Lines) -> HashMap<String, LineState> {
+pub fn join_lines(state: &RawState, lines: &HashMap<String, LineShape>) -> HashMap<String, LineState> {
     lines
-        .lines
         .iter()
         .map(|(code, line)| {
             let bins = line

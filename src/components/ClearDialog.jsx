@@ -84,10 +84,13 @@ export default function ClearDialog({ request, onClose }) {
     try {
       for (const w of plan.factories) {
         const dirs = w.groups.flatMap((g) => g.dirs);
+        // One line for all of them: each chunk's re-check reads only its bins.
+        const lines = new Set(w.groups.filter((g) => g.dirs.length > 0).map((g) => g.line));
+        const line = lines.size === 1 ? [...lines][0] : undefined;
         let removed_here = 0;
         for (let i = 0; i < dirs.length && !stop_ref.current; i += CHUNK) {
           try {
-            const { removed } = await clearWorkpieces(request.host, w.factory, dirs.slice(i, i + CHUNK));
+            const { removed } = await clearWorkpieces(request.host, w.factory, dirs.slice(i, i + CHUNK), line);
             removed_here += removed;
             removed_total += removed;
             set_progress({ removed: removed_total, total });

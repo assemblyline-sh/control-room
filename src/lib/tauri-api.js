@@ -715,9 +715,10 @@ export async function listFailures(host, factory) {
  *   | { kind: 'host' }
  *   | { kind: 'factory', factory: string }
  *   | { kind: 'line', factory: string, line: string }
- *   | { kind: 'bin', factory: string, station: string, bin: string }
- *   | { kind: 'workpiece', factory: string, station: string, bin: string, workpiece: string }
- * )} ClearScope
+ *   | { kind: 'bin', factory: string, station: string, bin: string, line: string }
+ *   | { kind: 'workpiece', factory: string, station: string, bin: string, workpiece: string, line: string }
+ * )} ClearScope - `line` on a bin or workpiece scope is its station's line, so the plan reads
+ *   only that line's bins (empty: unknown, read every line)
  */
 
 /**
@@ -777,10 +778,11 @@ export async function planClear(host, scopes, filter) {
  * @param {string} host
  * @param {string} factory
  * @param {string[]} dirs
+ * @param {string | undefined} line - when every dir is on this line, the re-check reads only its bins
  * @returns {Promise<{ removed: number }>}
  */
-export async function clearWorkpieces(host, factory, dirs) {
-  return invoke("clear_workpieces", { host, factory, dirs });
+export async function clearWorkpieces(host, factory, dirs, line) {
+  return invoke("clear_workpieces", { host, factory, dirs, line });
 }
 
 /**

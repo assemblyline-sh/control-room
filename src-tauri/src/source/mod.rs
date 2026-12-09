@@ -84,6 +84,15 @@ pub struct BiggestFlow {
     pub at: Option<String>,
 }
 
+/// A line's shape, from the probe's `lines` query with `counts: false`: stations
+/// in dependency order and the terminal. No bin is read for it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LineShape {
+    pub stations: Vec<String>,
+    #[serde(default)]
+    pub terminal: Option<String>,
+}
+
 /// One line from the probe's `lines` query: stations in dependency order, the
 /// terminal station, live bin counts per station (`None` = no bin dir) and the
 /// summary.
@@ -217,19 +226,32 @@ impl Source {
         Ok((lines, defs))
     }
 
-    /// `state` and `lines` from one probe run, joined into line states with
-    /// workpiece ids.
+    /// `state` and the lines' shape from one probe run, joined into line states
+    /// with workpiece ids. Reads every line's bins.
     pub fn floor(&self) -> Result<(RawState, HashMap<String, LineState>), CommandError> {
+        self.floor_of(None)
+    }
+
+    /// `floor`, reading only `line`'s bins when given: the result holds that line
+    /// alone (another line would show empty bins, not unread ones). `state` still
+    /// carries every station's definition. A line that doesn't exist gives an
+    /// empty result. The shape comes from the definitions (`counts: false`), so
+    /// the factory's bins are walked once, not twice (docs/wip/clear-a-big-bin.md).
+    pub fn floor_of(&self, line: Option<&str>) -> Result<(RawState, HashMap<String, LineState>), CommandError> {
+        let mut state_query = serde_json::json!({ "type": "state", "path": self.path });
+        if let Some(line) = line {
+            state_query["line"] = line.into();
+        }
         let mut out = probe::probe_all(
             &self.host,
-            &[
-                serde_json::json!({ "type": "state", "path": self.path }),
-                serde_json::json!({ "type": "lines", "path": self.path }),
-            ],
+            &[state_query, serde_json::json!({ "type": "lines", "path": self.path, "counts": false })],
         )?;
-        let lines: Lines = from_probe(out.pop().unwrap())?;
+        let mut shapes: HashMap<String, LineShape> = from_probe(out.pop().unwrap()["lines"].take())?;
         let state: RawState = from_probe(out.pop().unwrap())?;
-        let joined = crate::monitor::join_lines(&state, &lines);
+        if let Some(line) = line {
+            shapes.retain(|code, _| code == line);
+        }
+        let joined = crate::monitor::join_lines(&state, &shapes);
         Ok((state, joined))
     }
 

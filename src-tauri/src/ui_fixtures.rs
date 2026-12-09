@@ -77,9 +77,9 @@ mod tests {
                             }
                         }
                         put(&mut out, "list_bin_workpieces", json!({ "host": h, "factory": wn, "station": st, "bin": bin, "limit": BIN_PAGE }), r);
-                        let scope = json!([{ "kind": "bin", "factory": wn, "station": st, "bin": bin }]);
+                        let scope = json!([{ "kind": "bin", "factory": wn, "station": st, "bin": bin, "line": l.code }]);
                         let filter = json!({ "done": true, "finished": true, "older_than_days": null });
-                        put(&mut out, "plan_clear", json!({ "host": h, "scopes": scope, "filter": filter }), tauri::async_runtime::block_on(plan_clear(h.clone(), vec![Scope::Bin { factory: wn.clone(), station: st.clone(), bin: bin.into() }], Filter { done: true, finished: true, older_than_days: None })));
+                        put(&mut out, "plan_clear", json!({ "host": h, "scopes": scope, "filter": filter }), tauri::async_runtime::block_on(plan_clear(h.clone(), vec![Scope::Bin { factory: wn.clone(), station: st.clone(), bin: bin.into(), line: Some(l.code.clone()) }], Filter { done: true, finished: true, older_than_days: None })));
                     }
                 }
             }

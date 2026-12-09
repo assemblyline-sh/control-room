@@ -261,7 +261,7 @@ export default function ViewHousekeeping({ resource }) {
                                         onClick={() =>
                                           open_clear({
                                             host: resource.host,
-                                            scopes: [{ kind: "bin", factory: w.factory, station: g.station, bin: g.bin }],
+                                            scopes: [{ kind: "bin", factory: w.factory, station: g.station, bin: g.bin, line: g.line }],
                                             filter: { ...filter, done: true, finished: true },
                                             label: `${w.factory} · ${g.station}/${g.bin}`,
                                             expected: g.count,
@@ -298,7 +298,7 @@ export default function ViewHousekeeping({ resource }) {
             onClick={() =>
               open_clear({
                 host: resource.host,
-                scopes: selected_groups.map(({ factory: w, g }) => ({ kind: "bin", factory: w, station: g.station, bin: g.bin })),
+                scopes: selected_groups.map(({ factory: w, g }) => ({ kind: "bin", factory: w, station: g.station, bin: g.bin, line: g.line })),
                 filter: { ...filter, done: true, finished: true },
                 label: `${plural(selected_groups.length, "selected bin")}`,
                 expected: selected_count,

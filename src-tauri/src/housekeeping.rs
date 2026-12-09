@@ -24,15 +24,17 @@ use crate::source::{RawState, Source};
 const DAY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 const CLEARABLE_BINS: [&str; 2] = ["done", "output"];
 
-/// What to clear. A plan takes several, so a mixed selection is one plan.
+/// What to clear. A plan takes several, so a mixed selection is one plan. A bin
+/// or workpiece scope may name its station's line, so the plan reads only that
+/// line's bins; a wrong one finds no such station and is refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Scope {
     Host,
     Factory { factory: String },
     Line { factory: String, line: String },
-    Bin { factory: String, station: String, bin: String },
-    Workpiece { factory: String, station: String, bin: String, workpiece: String },
+    Bin { factory: String, station: String, bin: String, #[serde(default)] line: Option<String> },
+    Workpiece { factory: String, station: String, bin: String, workpiece: String, #[serde(default)] line: Option<String> },
 }
 
 /// `done` / `finished` pick bins for host, factory and line scopes; a bin or
@@ -97,7 +99,7 @@ pub async fn plan_clear(host: String, scopes: Vec<Scope>, filter: Filter) -> Res
             continue;
         }
         let source = Source::for_entry(&h, w);
-        let planned = source.floor().and_then(|(state, lines)| plan_factory(&source, &state, &lines, w, &mine, &filter));
+        let planned = source.floor_of(only_line(&mine)).and_then(|(state, lines)| plan_factory(&source, &state, &lines, w, &mine, &filter));
         factories.push(match planned {
             Ok(groups) => FactoryPlan { factory: w.name.clone(), error: None, has_keep_list: !w.keep.is_empty(), groups },
             Err(e) => FactoryPlan { factory: w.name.clone(), error: Some(e.to_string()), has_keep_list: !w.keep.is_empty(), groups: Vec::new() },
@@ -115,15 +117,18 @@ pub struct ClearResult {
 }
 
 /// Delete exactly `dirs` (from a plan) in one factory. Every dir must still be
-/// clearable against fresh state, or nothing is deleted.
+/// clearable against fresh state, or nothing is deleted. `line`, when every dir
+/// is on it, limits the re-check to that line's bins; a dir on another line is
+/// then not found, and refused.
 #[tauri::command]
-pub async fn clear_workpieces(host: String, factory: String, dirs: Vec<String>) -> Result<ClearResult, CommandError> {
+pub async fn clear_workpieces(host: String, factory: String, dirs: Vec<String>, line: Option<String>) -> Result<ClearResult, CommandError> {
     let r = resolve(&host, &factory)?;
-    Ok(ClearResult { removed: clear_in(&Source::for_entry(&r.host, &r.factory), &r.factory, &dirs)? })
+    let line = line.as_deref().filter(|l| !l.is_empty());
+    Ok(ClearResult { removed: clear_in(&Source::for_entry(&r.host, &r.factory), &r.factory, &dirs, line)? })
 }
 
-fn clear_in(source: &Source, factory: &FactoryEntry, dirs: &[String]) -> Result<usize, CommandError> {
-    let (state, lines) = source.floor()?;
+fn clear_in(source: &Source, factory: &FactoryEntry, dirs: &[String], line: Option<&str>) -> Result<usize, CommandError> {
+    let (state, lines) = source.floor_of(line)?;
     let allowed = clearable_dirs(&state, &lines, factory);
     if let Some(bad) = dirs.iter().find(|d| !allowed.contains(d.as_str())) {
         return Err(CommandError::Refused(format!(
@@ -132,6 +137,18 @@ fn clear_in(source: &Source, factory: &FactoryEntry, dirs: &[String]) -> Result<
         )));
     }
     source.remove(dirs, &factory.keep)
+}
+
+/// The one line every scope names, if they all name the same one: the plan then
+/// reads only its bins. A host or factory scope, or two lines, read them all.
+fn only_line<'a>(scopes: &[&'a Scope]) -> Option<&'a str> {
+    let named = |s: &'a Scope| match s {
+        Scope::Host | Scope::Factory { .. } => None,
+        Scope::Line { line, .. } => Some(line.as_str()),
+        Scope::Bin { line, .. } | Scope::Workpiece { line, .. } => line.as_deref().filter(|l| !l.is_empty()),
+    };
+    let first = named(*scopes.first()?)?;
+    scopes.iter().all(|s| named(*s) == Some(first)).then_some(first)
 }
 
 fn scope_factory(s: &Scope) -> Option<&String> {
@@ -401,20 +418,20 @@ mod tests {
         wp(&root, "VM1/done/wp-0");
         wp(&root, "VM1/done/wp-5");
         let w = entry(&root, &[]);
-        let one = Scope::Workpiece { factory: "w".into(), station: "VM1".into(), bin: "done".into(), workpiece: "wp-5".into() };
+        let one = Scope::Workpiece { factory: "w".into(), station: "VM1".into(), bin: "done".into(), workpiece: "wp-5".into(), line: None };
         let g = plan(&root, &w, &[one], &BOTH);
         assert_eq!(g.len(), 1);
         assert_eq!(g[0].dirs, vec!["VM1/done/wp-5"]);
 
         // A bin scope widens a workpiece scope in the same bin.
-        let one = Scope::Workpiece { factory: "w".into(), station: "VM1".into(), bin: "done".into(), workpiece: "wp-5".into() };
-        let bin = Scope::Bin { factory: "w".into(), station: "VM1".into(), bin: "done".into() };
+        let one = Scope::Workpiece { factory: "w".into(), station: "VM1".into(), bin: "done".into(), workpiece: "wp-5".into(), line: None };
+        let bin = Scope::Bin { factory: "w".into(), station: "VM1".into(), bin: "done".into(), line: None };
         assert_eq!(plan(&root, &w, &[one, bin], &BOTH)[0].count, 2);
 
         // Non-terminal output is refused.
         let source = local_source(&root);
         let (state, lines) = source.floor().unwrap();
-        let bad = Scope::Bin { factory: "w".into(), station: "VM1".into(), bin: "output".into() };
+        let bad = Scope::Bin { factory: "w".into(), station: "VM1".into(), bin: "output".into(), line: None };
         assert!(matches!(plan_factory(&source, &state, &lines, &w, &[&bad], &BOTH), Err(CommandError::Refused(_))));
     }
 
@@ -443,6 +460,40 @@ mod tests {
     }
 
     #[test]
+    fn a_line_hint_reads_that_line_and_a_wrong_one_is_refused() {
+        let root = make_factory();
+        write_defs(
+            &root,
+            r#"[{"id":"id1","short_code":"VM1","line":"VM"},
+                {"id":"id2","short_code":"VM2","line":"VM","conveyor":{"from":"VM1/output"}},
+                {"id":"id3","short_code":"CA1","line":"CA"}]"#,
+        );
+        wp(&root, "VM1/done/a");
+        wp(&root, "CA1/done/c");
+        let w = entry(&root, &[]);
+        let source = local_source(&root);
+        let bin = |line: &str| Scope::Bin { factory: "w".into(), station: "VM1".into(), bin: "done".into(), line: Some(line.into()) };
+
+        let right = bin("VM");
+        assert_eq!(only_line(&[&right]), Some("VM"));
+        let (state, lines) = source.floor_of(Some("VM")).unwrap();
+        assert_eq!(lines.keys().collect::<Vec<_>>(), vec!["VM"]);
+        assert!(state.bins.get("CA1").is_none(), "CA's bins are not read");
+        assert_eq!(plan_factory(&source, &state, &lines, &w, &[&right], &BOTH).unwrap()[0].dirs, vec!["VM1/done/a"]);
+
+        let wrong = bin("CA");
+        let (state, lines) = source.floor_of(only_line(&[&wrong])).unwrap();
+        assert!(plan_factory(&source, &state, &lines, &w, &[&wrong], &BOTH).is_err());
+        assert!(matches!(clear_in(&source, &w, &["VM1/done/a".into()], Some("CA")), Err(CommandError::Refused(_))));
+        assert!(root.join(".factory/stations/VM1/done/a").exists());
+
+        // Two lines, or a factory scope, read every line.
+        assert_eq!(only_line(&[&right, &wrong]), None);
+        assert_eq!(only_line(&[&right, &Scope::Factory { factory: "w".into() }]), None);
+        assert_eq!(clear_in(&source, &w, &["VM1/done/a".into(), "CA1/done/c".into()], None).unwrap(), 2);
+    }
+
+    #[test]
     fn clear_refuses_whole_batches_and_deletes_exact_dirs() {
         let root = make_factory();
         wp(&root, "VM1/done/a");
@@ -460,14 +511,14 @@ mod tests {
             (entry(&root, &[]), "VM1/done/../../VM2/failed/f"),
             (kept, "VM1/done/a"),
         ] {
-            let r = clear_in(&source, &w, &["VM2/output/inv/wp-2".into(), bad.into()]);
+            let r = clear_in(&source, &w, &["VM2/output/inv/wp-2".into(), bad.into()], None);
             assert!(matches!(r, Err(CommandError::Refused(_))), "{} should be refused", bad);
             assert!(st("VM2/output/inv/wp-2").exists() && st("VM1/done/a").exists() && st("VM2/failed/f").exists());
         }
 
         // Valid: exactly those dirs go; a sub-bin stays.
         let w = entry(&root, &[]);
-        assert_eq!(clear_in(&source, &w, &["VM1/done/a".into(), "VM2/output/inv/wp-2".into()]).unwrap(), 2);
+        assert_eq!(clear_in(&source, &w, &["VM1/done/a".into(), "VM2/output/inv/wp-2".into()], None).unwrap(), 2);
         assert!(!st("VM1/done/a").exists() && st("VM1/done/b").exists());
         assert!(!st("VM2/output/inv/wp-2").exists() && st("VM2/output/inv").exists());
     }
@@ -553,13 +604,13 @@ mod remote_scratch {
         let plan = plan_factory(&source, &state, &lines, &factory, &[&Scope::Host], &Filter { done: true, finished: true, older_than_days: None }).unwrap();
         println!("plan: {:?}", plan.iter().map(|g| (g.station.as_str(), g.bin.as_str(), g.count)).collect::<Vec<_>>());
 
-        let refused = clear_in(&source, &factory, &["S1/done/a".into(), "S2/failed/f".into()]);
+        let refused = clear_in(&source, &factory, &["S1/done/a".into(), "S2/failed/f".into()], None);
         println!("refused: {:?}", refused.as_ref().err().map(|e| e.to_string()));
         assert!(matches!(refused, Err(CommandError::Refused(_))));
         let kept = FactoryEntry { keep: vec!["S1/done".into()], ..factory.clone() };
-        assert!(matches!(clear_in(&source, &kept, &["S1/done/a".into()]), Err(CommandError::Refused(_))));
+        assert!(matches!(clear_in(&source, &kept, &["S1/done/a".into()], None), Err(CommandError::Refused(_))));
 
-        assert_eq!(clear_in(&source, &factory, &["S1/done/a".into(), "S2/output/x".into()]).unwrap(), 2);
+        assert_eq!(clear_in(&source, &factory, &["S1/done/a".into(), "S2/output/x".into()], None).unwrap(), 2);
         let left = ssh(&format!("cd {}/.factory/stations && find . -name pointer.json | sort | tr '\\n' ' '", dir));
         println!("left: {}", left);
         assert_eq!(left, "./S1/done/b/pointer.json ./S2/failed/f/pointer.json");

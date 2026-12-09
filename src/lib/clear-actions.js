@@ -30,14 +30,14 @@ export function clearActions(r) {
       ];
     }
     case "station": {
-      const out = [{ label: "Clear done…", request: binRequest(r.host, r.factory, r.station, "done") }];
-      if (r.is_terminal) out.push({ label: "Clear finished…", request: binRequest(r.host, r.factory, r.station, "output") });
+      const out = [{ label: "Clear done…", request: binRequest(r.host, r.factory, r.line, r.station, "done") }];
+      if (r.is_terminal) out.push({ label: "Clear finished…", request: binRequest(r.host, r.factory, r.line, r.station, "output") });
       return out;
     }
     case "bin":
-      if (r.bin === "done") return [{ label: "Clear bin…", request: binRequest(r.host, r.factory, r.station, "done") }];
+      if (r.bin === "done") return [{ label: "Clear bin…", request: binRequest(r.host, r.factory, r.line, r.station, "done") }];
       if (r.bin === "output" && r.is_terminal) {
-        return [{ label: "Clear finished…", request: binRequest(r.host, r.factory, r.station, "output") }];
+        return [{ label: "Clear finished…", request: binRequest(r.host, r.factory, r.line, r.station, "output") }];
       }
       return [];
     default:
@@ -48,27 +48,29 @@ export function clearActions(r) {
 /**
  * @param {string} host
  * @param {string} factory
+ * @param {string} line - the station's line ("" if unknown: the plan reads every line)
  * @param {string} station
  * @param {string} bin
  * @returns {ClearRequest}
  */
-function binRequest(host, factory, station, bin) {
-  return { host, scopes: [{ kind: "bin", factory, station, bin }], filter: NAMED, label: `${factory} · ${station}/${bin}` };
+function binRequest(host, factory, line, station, bin) {
+  return { host, scopes: [{ kind: "bin", factory, station, bin, line }], filter: NAMED, label: `${factory} · ${station}/${bin}` };
 }
 
 /**
  * One workpiece's folder in a done bin or a terminal output.
  * @param {string} host
  * @param {string} factory
+ * @param {string} line - the station's line ("" if unknown: the plan reads every line)
  * @param {string} station
  * @param {string} bin
  * @param {string} workpiece
  * @returns {ClearRequest}
  */
-export function workpieceRequest(host, factory, station, bin, workpiece) {
+export function workpieceRequest(host, factory, line, station, bin, workpiece) {
   return {
     host,
-    scopes: [{ kind: "workpiece", factory, station, bin, workpiece }],
+    scopes: [{ kind: "workpiece", factory, station, bin, workpiece, line }],
     filter: NAMED,
     label: `${factory} · ${station}/${bin}/${workpiece}`,
   };
