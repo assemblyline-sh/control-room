@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: IN PROGRESS (~40%)
+## Status: IN PROGRESS (~55%)
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -153,12 +153,11 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 1. ~~**Phase 2, chunk size.**~~ Decided 2026-12-09 (Alex): 5,000 per chunk.
 2. ~~**Phase 2, partial clear.**~~ Decided 2026-12-09 (Alex): a refused chunk stops the
    clear, and the chunks before it stay deleted.
-3. **Phase 4, "oldest" with no age filter.** Drop the note, take it from a sample of a few
-   workpieces (an estimate, not the true oldest), or keep stat'ing everything just for the
-   note?
-4. **Phase 3, page size.** For example 500 rows. A bin view that shows fewer than all rows
-   also changes what search and filter in that view can see. Check what the view offers
-   today before choosing.
+3. ~~**Phase 4, "oldest" with no age filter.**~~ Decided 2026-12-09 (Alex): drop the note.
+   It appears, exact, once an "Older than" value is picked. This also applies to the
+   Housekeeping view, which uses the same plan.
+4. ~~**Phase 3, page size.**~~ Decided 2026-12-09 (Alex): 500 rows. Still check what
+   search and filter in the view can see once it holds one page.
 
 ## Implementation Phases
 
@@ -181,14 +180,15 @@ questions). Choosing an "Older than" value plans again with ages, as today.
       110 a second
 
 ### Phase 3: The bin view loads one page ❌
-- [ ] Decide open question 4
+- [x] Decide open question 4
 - [ ] `list_bin_workpieces` takes a page; reads logs for that page only
 - [ ] `ViewBin` (and the rail's bin children) load more on demand; total from the count
 
-### Phase 4: The plan skips ages with no age filter ❌
-- [ ] Decide open question 3
-- [ ] `plan_factory`: no `ages` call when `older_than_days` is none
-- [ ] Test: a plan with no age filter makes no ages query; with one, it filters as today
+### Phase 4: The plan skips ages with no age filter 🔄
+- [x] Decide open question 3
+- [x] `plan_factory`: no `ages` call when `older_than_days` is none
+- [x] Test `no_age_filter_reads_no_ages`; `age_filter_keeps_recent_folders` covers the filter
+- [ ] `cargo test` (no Rust toolchain on `alex-linux-pc`: CI or the Mac)
 
 ### Phase 5: The plan reads only its line ❌
 - [ ] `plan_clear` passes `line` to `state` for bin and line scopes

@@ -62,7 +62,7 @@ pub struct BinGroup {
     pub count: usize,
     /// Kept back by the age filter.
     pub newer: usize,
-    /// Oldest last-activity (ms since epoch) among `dirs`.
+    /// Oldest last-activity (ms since epoch) among `dirs`; `None` without an age filter.
     pub oldest: Option<u64>,
     pub skip: Option<Skip>,
     /// Relative to the station folders — what clear_workpieces takes. Empty when skipped.
@@ -291,15 +291,17 @@ fn plan_factory(
         }
     }
 
-    // Ages for everything that would be deleted — one source call.
+    // Ages only for an age filter: two stats per workpiece, most of a big bin's plan on a slow
+    // disk. Without one, `oldest` stays unknown (docs/wip/clear-a-big-bin.md).
+    let Some(days) = filter.older_than_days else {
+        return Ok(groups);
+    };
     let all: Vec<String> = groups.iter().flat_map(|g| g.dirs.iter().cloned()).collect();
     let ages = source.ages(&all)?;
-    let cutoff = filter.older_than_days.map(|d| now_ms() - d * DAY_MS);
+    let cutoff = now_ms() - days * DAY_MS;
     for g in groups.iter_mut().filter(|g| g.skip.is_none()) {
         let before = g.dirs.len();
-        if let Some(cutoff) = cutoff {
-            g.dirs.retain(|d| ages.get(d).copied().flatten().is_some_and(|a| (a as f64) < cutoff));
-        }
+        g.dirs.retain(|d| ages.get(d).copied().flatten().is_some_and(|a| (a as f64) < cutoff));
         g.count = g.dirs.len();
         g.newer = before - g.count;
         g.oldest = g.dirs.iter().filter_map(|d| ages.get(d).copied().flatten()).min();
@@ -428,6 +430,16 @@ mod tests {
         assert_eq!((g[0].count, g[0].newer), (1, 1));
         assert_eq!(g[0].dirs, vec!["VM1/done/old"]);
         assert!(g[0].oldest.unwrap() < now_ms() as u64 - 39 * 86_400_000);
+    }
+
+    #[test]
+    fn no_age_filter_reads_no_ages() {
+        let root = make_factory();
+        wp(&root, "VM1/done/a");
+        wp(&root, "VM1/done/b");
+        let w = entry(&root, &[]);
+        let g = plan(&root, &w, &[Scope::Host], &Filter { done: true, finished: false, older_than_days: None });
+        assert_eq!((g[0].count, g[0].newer, g[0].oldest), (2, 0, None));
     }
 
     #[test]

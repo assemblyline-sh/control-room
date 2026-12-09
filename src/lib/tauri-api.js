@@ -733,7 +733,7 @@ export async function listFailures(host, factory) {
  * @property {string} bin - "done" | "output" (output = finished)
  * @property {number} count - to delete; when skipped, what's there
  * @property {number} newer - held back by the age filter
- * @property {number | null} oldest - ms since epoch
+ * @property {number | null} oldest - ms since epoch; null without an age filter (no ages are read)
  * @property {ClearSkip | null} skip
  * @property {string[]} dirs - what clearWorkpieces takes; empty when skipped
  */
