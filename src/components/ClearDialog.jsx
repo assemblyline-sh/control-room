@@ -1,7 +1,7 @@
 // @ts-check
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clearWorkpieces, planClear } from "@/lib/tauri-api";
 import { skipReason } from "@/lib/clear-actions";
 import { formatDay, plural } from "@/lib/format";
@@ -15,11 +15,14 @@ import { useTree } from "@/state/tree-context";
  */
 
 const AGES = [null, 7, 30, 90];
+/** Folders per clear_workpieces call: progress after each, and Stop between them. */
+const CHUNK = 5000;
 
 /**
  * The dry run and the confirm, as a modal. Opening it plans from fresh disk
- * state; Delete removes exactly that plan's folders, one factory at a time,
- * stopping at the first refusal. The host is in the title and on the button,
+ * state; Delete removes exactly that plan's folders, one factory at a time and
+ * CHUNK folders per call, stopping at the first refusal or when asked to; the
+ * chunks already deleted stay deleted. The host is in the title and on the button,
  * and every row names its factory.
  *
  * @param {{ request: ClearRequest, onClose: () => void }} props
@@ -30,6 +33,9 @@ export default function ClearDialog({ request, onClose }) {
   const [plan, set_plan] = useState(/** @type {ClearPlan | null} */ (null));
   const [plan_error, set_plan_error] = useState(/** @type {string | null} */ (null));
   const [running, set_running] = useState(false);
+  const [progress, set_progress] = useState(/** @type {{ removed: number, total: number } | null} */ (null));
+  const [stopping, set_stopping] = useState(false);
+  const stop_ref = useRef(false);
   const [outcome, set_outcome] = useState(/** @type {{ ok: boolean, text: string } | null} */ (null));
   const one_workpiece = request.scopes.length === 1 && request.scopes[0].kind === "workpiece";
 
@@ -70,26 +76,40 @@ export default function ClearDialog({ request, onClose }) {
   async function runClear() {
     if (!plan) return;
     set_running(true);
+    stop_ref.current = false;
+    set_progress({ removed: 0, total });
     /** @type {string[]} */
     const done = [];
     let removed_total = 0;
     try {
       for (const w of plan.factories) {
         const dirs = w.groups.flatMap((g) => g.dirs);
-        if (dirs.length === 0) continue;
-        try {
-          const { removed } = await clearWorkpieces(request.host, w.factory, dirs);
-          removed_total += removed;
-          done.push(`${plural(removed, "workpiece")} in ${w.factory}`);
-        } catch (e) {
-          const before = done.length ? `Deleted ${done.join(", ")}; ` : "Nothing deleted; ";
-          set_outcome({ ok: false, text: `${before}${w.factory} refused: ${String(e)}. Stopped there.` });
+        let removed_here = 0;
+        for (let i = 0; i < dirs.length && !stop_ref.current; i += CHUNK) {
+          try {
+            const { removed } = await clearWorkpieces(request.host, w.factory, dirs.slice(i, i + CHUNK));
+            removed_here += removed;
+            removed_total += removed;
+            set_progress({ removed: removed_total, total });
+          } catch (e) {
+            if (removed_here > 0) done.push(`${plural(removed_here, "workpiece")} in ${w.factory}`);
+            const before = done.length ? `Deleted ${done.join(", ")}; ` : "Nothing deleted; ";
+            set_outcome({ ok: false, text: `${before}${w.factory} refused: ${String(e)}. Stopped there.` });
+            return;
+          }
+        }
+        if (removed_here > 0) done.push(`${plural(removed_here, "workpiece")} in ${w.factory}`);
+        if (stop_ref.current && removed_total < total) {
+          const what = done.length ? `deleted ${done.join(", ")}` : "nothing deleted";
+          set_outcome({ ok: true, text: `Stopped: ${what}, of ${total.toLocaleString()} planned.` });
           return;
         }
       }
       set_outcome({ ok: true, text: `Deleted ${plural(removed_total, "workpiece")} on ${request.host}.` });
     } finally {
       set_running(false);
+      set_stopping(false);
+      set_progress(null);
       bumpDataEpoch();
       // Expanded bins in the rail reload their workpiece lists.
       for (const w of plan.factories) {
@@ -193,12 +213,28 @@ export default function ClearDialog({ request, onClose }) {
         )}
 
         <div style={buttonRowStyle}>
-          <button type="button" style={secondaryStyle} onClick={onClose} disabled={running}>
-            {outcome || (plan && total === 0) ? "Close" : "Cancel"}
-          </button>
+          {running ? (
+            <button
+              type="button"
+              style={secondaryStyle}
+              onClick={() => {
+                stop_ref.current = true;
+                set_stopping(true);
+              }}
+              disabled={stopping}
+            >
+              {stopping ? "Stopping…" : "Stop"}
+            </button>
+          ) : (
+            <button type="button" style={secondaryStyle} onClick={onClose}>
+              {outcome || (plan && total === 0) ? "Close" : "Cancel"}
+            </button>
+          )}
           {plan && !outcome && total > 0 && (
             <button type="button" style={dangerStyle} onClick={runClear} disabled={running}>
-              {running ? "Deleting…" : `Delete ${total.toLocaleString()} on ${request.host}`}
+              {running
+                ? `Deleting ${(progress?.removed ?? 0).toLocaleString()} of ${total.toLocaleString()}…`
+                : `Delete ${total.toLocaleString()} on ${request.host}`}
             </button>
           )}
         </div>

@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: IN PROGRESS (~20%)
+## Status: IN PROGRESS (~40%)
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -114,11 +114,12 @@ finishes. A bin tab then runs at most one probe at a time, however fast the coun
 
 This applies to every view built on `useFetcher`, not only the bin tab.
 
-### 2. Delete in chunks, with progress and Cancel
+### 2. Delete in chunks, with progress and Stop
 
 `ClearDialog` sends the paths in chunks rather than all at once. Each chunk is its own
-`clear_workpieces` call with the same three checks as today. Between chunks the dialog shows
-"Deleted 40,000 of 258,856" and offers Cancel, which stops after the current chunk.
+`clear_workpieces` call with the same three checks as today. While it runs, the Delete button reads
+"Deleting 40,000 of 258,856…" and the Cancel button becomes Stop, which stops after the
+current chunk.
 
 **Changes from today:** a refused chunk stops the clear, but earlier chunks are already
 deleted. Today one refusal deletes nothing. The outcome text already handles a partial
@@ -169,10 +170,13 @@ questions). Choosing an "Older than" value plans again with ages, as today.
       fetch runs once, an epoch bump (after a clear) still forces a fetch
 - [ ] Check on the laptop: with a busy bin's tab open, at most one probe per tab runs
 
-### Phase 2: Delete in chunks with progress and Cancel ❌
+### Phase 2: Delete in chunks with progress and Stop 🔄
 - [x] Decide open questions 1 and 2
-- [ ] `ClearDialog.runClear`: send chunks; show progress; Cancel stops after the current chunk
-- [ ] Outcome text for a clear stopped part way through one factory
+- [x] `ClearDialog.runClear`: send chunks; the Delete button reads "Deleting 40,000 of
+      258,856…"; the Cancel button becomes Stop, which stops after the current chunk
+- [x] Outcome text for a clear stopped part way through one factory: "Stopped: deleted …,
+      of 258,856 planned.", and the existing "…refused… Stopped there." for a refusal
+- [ ] Check in the app (not run yet: no Rust toolchain on `alex-linux-pc`)
 - [ ] Measure on the laptop: time per chunk and the whole delete, against today's 90 to
       110 a second
 
