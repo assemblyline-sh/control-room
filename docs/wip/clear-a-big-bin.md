@@ -201,10 +201,32 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 - [ ] `cargo test` (no Rust toolchain on `alex-linux-pc`: CI or the Mac)
 
 ### Phase 5: The plan reads only its line ❌
-- [ ] `plan_clear` passes `line` to `state` for bin and line scopes
-- [ ] al-control: `state` + `lines` in one probe run read the factory once; release; bump
-      the pin here; `npm run check:probe -- --copy`
-- [ ] Measure the plan on the laptop before and after
+
+Found while starting it: passing `line` to `state` alone saves only half. `floor` also
+sends the `lines` query for station order and terminals, and `readLines` calls `readState`
+to count every bin in the factory. control-room may not work out order and terminals in
+Rust (CLAUDE.md: they come from the probe), so the fix starts in al-control.
+
+The biggest gain is in the clear, not the plan: `clear_in` runs `floor` once per chunk, so
+52 full reads for this bin.
+
+Proposed, for Alex to approve (it needs an al-control release on npm):
+
+- **al-control:** the `lines` query takes `counts: false`. It then builds lines from the
+  definitions alone (`groupLines(defs.stations)`), with no bin scan. Default unchanged.
+- **control-room `floor`:** takes an optional line. It sends `state` with that line and
+  `lines` with `counts: false`, and keeps only that line in the joined result.
+- **Which line:** `plan_clear` knows it for a line scope. For a bin or workpiece scope,
+  and in `clear_in`, it doesn't: the station is known, its line isn't. Either JS sends
+  the line as a hint (a wrong one only makes the dirs unknown, so they are refused), or
+  Rust asks the probe for `defs` first (one more probe run, one more ssh round trip on
+  a remote host). To decide.
+
+- [ ] Alex approves the al-control change and its release
+- [ ] al-control: `lines` with `counts: false`; tests; release
+- [ ] Bump the pin here; `npm run check:probe -- --copy`
+- [ ] `floor` by line; `plan_clear` and `clear_in` use it
+- [ ] Measure the plan and the clear on the laptop before and after
 
 ## Known limitations, not planned
 
