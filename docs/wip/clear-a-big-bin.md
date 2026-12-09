@@ -1,6 +1,6 @@
 # Clear a big bin without the app grinding
 
-## Status: IN PROGRESS (~55%)
+## Status: IN PROGRESS (~75%)
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
 ## Bet: none
 
@@ -156,8 +156,12 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 3. ~~**Phase 4, "oldest" with no age filter.**~~ Decided 2026-12-09 (Alex): drop the note.
    It appears, exact, once an "Older than" value is picked. This also applies to the
    Housekeeping view, which uses the same plan.
-4. ~~**Phase 3, page size.**~~ Decided 2026-12-09 (Alex): 500 rows. Still check what
-   search and filter in the view can see once it holds one page.
+4. ~~**Phase 3, page size.**~~ Decided 2026-12-09 (Alex): 500 rows.
+5. ~~**Phase 3, sort of a big bin.**~~ Decided 2026-12-09 (Alex). The view sorts by
+   last-event time, newest first, and the newest 500 of 258k can't be known without
+   reading every workpiece. A bin over 500 loads rows in name order, 500 at a time, with
+   "Show next 500"; a sort applies to the loaded rows only. A bin of 500 or fewer is
+   unchanged.
 
 ## Implementation Phases
 
@@ -179,10 +183,16 @@ questions). Choosing an "Older than" value plans again with ages, as today.
 - [ ] Measure on the laptop: time per chunk and the whole delete, against today's 90 to
       110 a second
 
-### Phase 3: The bin view loads one page ❌
+### Phase 3: The bin view loads one page 🔄
 - [x] Decide open question 4
-- [ ] `list_bin_workpieces` takes a page; reads logs for that page only
-- [ ] `ViewBin` (and the rail's bin children) load more on demand; total from the count
+- [x] `list_bin_workpieces` returns `{ total, rows }`; `limit` reads logs for the first
+      `limit` rows by id only; `events: false` reads none
+- [x] The rail's bin children ask for ids only (`events: false`); they used every log for
+      nothing
+- [x] `ViewBin` loads 500 at a time, sorted by name when partial, "Show next 500"; the
+      total comes from the same call. `limit` is a fetch signal, not part of the key, so
+      the loaded rows stay up while the next page loads
+- [ ] `cargo test` and a look in the app (no Rust toolchain on `alex-linux-pc`)
 
 ### Phase 4: The plan skips ages with no age filter 🔄
 - [x] Decide open question 3

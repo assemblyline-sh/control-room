@@ -1,6 +1,7 @@
 // @ts-check
 "use client";
 
+import { useState } from "react";
 import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
 import { clearActions } from "@/lib/clear-actions";
 import { plural } from "@/lib/format";
@@ -22,14 +23,20 @@ import { STATIONS_DIR } from "@/lib/resource-id";
  * workpiece as a tab; the headers sort, newest first by default, blanks last.
  * A failed bin adds each workpiece's error key and lists orphaned folders in
  * their own table below, which open their error file. A done bin or a
- * terminal output gets Clear….
+ * terminal output gets Clear…. A bin over BIN_PAGE loads BIN_PAGE rows at a
+ * time in id order (each row reads a log), sorted by id: a time sort over part
+ * of the bin would pass for the newest.
  *
  * @param {{ resource: Extract<ResourceId, { type: 'bin' }> }} props
  * @returns {React.JSX.Element}
  */
 export default function ViewBin({ resource }) {
   const { host, factory, line, station, bin } = resource;
-  const { data, loading, refreshing, fetched_at, error, refresh } = useBinData(host, factory, station, bin);
+  const [limit, set_limit] = useState(BIN_PAGE);
+  const { data: page, loading, refreshing, fetched_at, error, refresh } = useBinData(host, factory, station, bin, limit);
+  const data = page?.rows ?? null;
+  const total = page?.total ?? 0;
+  const partial = data !== null && data.length < total;
   const failures = useBinFailures(host, factory, station, bin);
   const is_terminal = useIsTerminal(host, factory, line, station, bin, resource.is_terminal);
   const { dispatch } = useTabs();
@@ -146,12 +153,12 @@ export default function ViewBin({ resource }) {
     },
   ];
 
-  const count = data ? data.length + orphans.length : 0;
+  const count = total + orphans.length;
 
   return (
     <ViewLayout
       title={`${station}/${bin}`}
-      sub={data ? `${plural(data.length, "workpiece")}${orphans.length ? ` · ${orphans.length} orphaned` : ""}` : undefined}
+      sub={page ? `${plural(total, "workpiece")}${orphans.length ? ` · ${orphans.length} orphaned` : ""}` : undefined}
       loading={loading}
       refreshing={refreshing}
       fetched_at={fetched_at}
@@ -161,7 +168,7 @@ export default function ViewBin({ resource }) {
         failures.refresh();
       }}
       actions={clearActions({ ...resource, is_terminal }).map((a) => (
-        <button key={a.label} type="button" style={actionButtonStyle} onClick={() => open_clear({ ...a.request, expected: data?.length })}>
+        <button key={a.label} type="button" style={actionButtonStyle} onClick={() => open_clear({ ...a.request, expected: page?.total })}>
           {a.label}
         </button>
       ))}
@@ -170,15 +177,24 @@ export default function ViewBin({ resource }) {
       {data && data.length > 0 && (
         <div onClick={clickRowButton}>
           <DataTable
+            key={partial ? "by-id" : "by-time"}
             columns={columns}
             data={data}
             className={CLICKABLE_ROWS}
-            initialState={{ sorting: [{ id: "at", desc: true }] }}
+            initialState={{ sorting: [partial ? { id: "id", desc: false } : { id: "at", desc: true }] }}
             hidePagination={data.length <= PAGE_SIZE}
             pageSize={PAGE_SIZE}
             size="sm"
           />
         </div>
+      )}
+      {partial && (
+        <p style={sectionHintStyle}>
+          The first {data.length.toLocaleString()} of {total.toLocaleString()} by name; a sort applies to these only.{" "}
+          <button type="button" style={actionButtonStyle} onClick={() => set_limit((n) => n + BIN_PAGE)} disabled={refreshing}>
+            {refreshing ? "Loading…" : `Show next ${Math.min(BIN_PAGE, total - data.length).toLocaleString()}`}
+          </button>
+        </p>
       )}
       {orphans.length > 0 && (
         <>
@@ -202,6 +218,8 @@ export default function ViewBin({ resource }) {
 }
 
 const PAGE_SIZE = 30;
+/** Rows loaded per step: each reads one log.jsonl (docs/wip/clear-a-big-bin.md). */
+const BIN_PAGE = 500;
 
 /**
  * @param {string} ts

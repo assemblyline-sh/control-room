@@ -21,12 +21,14 @@ function useBinCount(host, factory, station, bin) {
  * @param {string} factory - name in the central config
  * @param {string} station
  * @param {string} bin
+ * @param {number} limit - rows to load, in id order. A signal, not part of the
+ *   key, so the rows already shown stay up while a bigger page loads.
  */
-export function useBinData(host, factory, station, bin) {
+export function useBinData(host, factory, station, bin, limit) {
   return useFetcher(
     ["listBinWorkpieces", host, factory, station, bin],
-    () => listBinWorkpieces(host, factory, station, bin),
-    [useBinCount(host, factory, station, bin)],
+    () => listBinWorkpieces(host, factory, station, bin, { limit }),
+    [useBinCount(host, factory, station, bin), limit],
   );
 }
 

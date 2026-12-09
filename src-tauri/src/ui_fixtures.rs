@@ -11,6 +11,9 @@ mod tests {
     use crate::housekeeping::{plan_clear, Filter, Scope};
     use crate::{commands, failures, monitor_commands as mc, pm2};
 
+    /// ViewBin's page size (`BIN_PAGE` there): the bin view asks for this many rows.
+    const BIN_PAGE: usize = 500;
+
     fn put<T: serde::Serialize, E: std::fmt::Display>(out: &mut BTreeMap<String, Value>, cmd: &str, args: Value, r: Result<T, E>) {
         let v = match r {
             Ok(v) => json!({ "ok": serde_json::to_value(v).unwrap() }),
@@ -63,17 +66,17 @@ mod tests {
                 for st in &l.stations {
                     put(&mut out, "show_station", json!({ "host": h, "factory": wn, "line": l.code, "station": st }), tauri::async_runtime::block_on(mc::show_station(h.clone(), wn.clone(), l.code.clone(), st.clone())));
                     for bin in ["input", "doing", "output", "failed", "done"] {
-                        let ids = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), Some(false)));
+                        let ids = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), Some(false), None));
                         put(&mut out, "list_bin_workpieces", json!({ "host": h, "factory": wn, "station": st, "bin": bin, "events": false }), ids);
-                        let r = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), None));
+                        let r = tauri::async_runtime::block_on(mc::list_bin_workpieces(h.clone(), wn.clone(), st.clone(), bin.into(), None, Some(BIN_PAGE)));
                         if bin == "failed" || bin == "done" || bin == "output" {
-                            if let Ok(rows) = &r {
-                                for row in rows.iter().take(3) {
+                            if let Ok(page) = &r {
+                                for row in page.rows.iter().take(3) {
                                     put(&mut out, "show_workpiece", json!({ "host": h, "factory": wn, "workpieceId": row.id }), tauri::async_runtime::block_on(mc::show_workpiece(h.clone(), wn.clone(), row.id.clone())));
                                 }
                             }
                         }
-                        put(&mut out, "list_bin_workpieces", json!({ "host": h, "factory": wn, "station": st, "bin": bin }), r);
+                        put(&mut out, "list_bin_workpieces", json!({ "host": h, "factory": wn, "station": st, "bin": bin, "limit": BIN_PAGE }), r);
                         let scope = json!([{ "kind": "bin", "factory": wn, "station": st, "bin": bin }]);
                         let filter = json!({ "done": true, "finished": true, "older_than_days": null });
                         put(&mut out, "plan_clear", json!({ "host": h, "scopes": scope, "filter": filter }), tauri::async_runtime::block_on(plan_clear(h.clone(), vec![Scope::Bin { factory: wn.clone(), station: st.clone(), bin: bin.into() }], Filter { done: true, finished: true, older_than_days: None })));

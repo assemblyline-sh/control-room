@@ -201,6 +201,12 @@ export async function openUrl(url) {
  */
 
 /**
+ * @typedef {Object} BinPage
+ * @property {number} total - workpieces in the bin
+ * @property {MonitorWorkpieceRow[]} rows - the first `limit` by id (all without one)
+ */
+
+/**
  * @typedef {Object} MonitorPosition
  * @property {string} line
  * @property {string} station
@@ -274,11 +280,12 @@ export async function showStation(host, factory, line, station) {
  * @param {string} factory - name in the central config
  * @param {string} station
  * @param {string} bin
- * @param {boolean} [events] - false: ids only, `last_event` null (reads no logs)
- * @returns {Promise<MonitorWorkpieceRow[]>}
+ * @param {{ events?: false, limit?: number }} [opts] - `events: false`: ids only, `last_event`
+ *   null (reads no logs); `limit`: only the first that many rows by id (one log read per row)
+ * @returns {Promise<BinPage>}
  */
-export async function listBinWorkpieces(host, factory, station, bin, events = true) {
-  return invoke("list_bin_workpieces", events ? { host, factory, station, bin } : { host, factory, station, bin, events: false });
+export async function listBinWorkpieces(host, factory, station, bin, opts = {}) {
+  return invoke("list_bin_workpieces", { host, factory, station, bin, ...opts });
 }
 
 /**

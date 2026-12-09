@@ -184,9 +184,17 @@ pub struct WorkpieceRow {
     pub last_event: Option<LogEvent>,
 }
 
-/// A bin's workpieces, with each one's last log event unless `events` is
-/// `Some(false)`: the rail needs only ids, and the events read every
-/// workpiece's log.jsonl.
+/// One page of a bin: the first `limit` workpieces by id (all without one),
+/// and how many the bin holds.
+#[derive(Serialize)]
+pub struct BinPage {
+    pub total: usize,
+    pub rows: Vec<WorkpieceRow>,
+}
+
+/// A bin's workpieces by id, each with its last log event unless `events` is
+/// `Some(false)`. Events read one log.jsonl per row, so on a big bin the view
+/// asks for a page (`limit`) and the rail for ids only.
 #[tauri::command]
 pub async fn list_bin_workpieces(
     host: String,
@@ -194,31 +202,25 @@ pub async fn list_bin_workpieces(
     station: String,
     bin: String,
     events: Option<bool>,
-) -> Result<Vec<WorkpieceRow>, CommandError> {
+    limit: Option<usize>,
+) -> Result<BinPage, CommandError> {
     let source = Source::for_factory(&host, &factory)?;
     let state = source.state()?;
     let Some(Some(listing)) = state.bins.get(&station).and_then(|b| b.get(&bin)) else {
-        return Ok(Vec::new());
+        return Ok(BinPage { total: 0, rows: Vec::new() });
     };
-    if events == Some(false) {
-        let mut rows: Vec<WorkpieceRow> = listing.keys().map(|id| WorkpieceRow { id: id.clone(), last_event: None }).collect();
-        rows.sort_by(|a, b| a.id.cmp(&b.id));
-        return Ok(rows);
-    }
-    // One logs call for the whole bin — one round trip on a remote host.
-    let dirs: Vec<String> = listing.values().map(|sub| format!("{}/{}/{}", station, bin, sub)).collect();
-    let logs = source.logs(&dirs)?;
-    let mut rows: Vec<WorkpieceRow> = listing
-        .iter()
-        .map(|(id, sub)| WorkpieceRow {
-            id: id.clone(),
-            last_event: logs
-                .get(&format!("{}/{}/{}", station, bin, sub))
-                .and_then(|raw| parse_events(raw).into_iter().last()),
-        })
+    let mut page: Vec<(&String, &String)> = listing.iter().collect();
+    page.sort();
+    let total = page.len();
+    page.truncate(limit.unwrap_or(total));
+    let dir = |sub: &str| format!("{}/{}/{}", station, bin, sub);
+    // One logs call for the page — one round trip on a remote host.
+    let logs = if events == Some(false) { HashMap::new() } else { source.logs(&page.iter().map(|(_, sub)| dir(sub)).collect::<Vec<_>>())? };
+    let rows = page
+        .into_iter()
+        .map(|(id, sub)| WorkpieceRow { id: id.clone(), last_event: logs.get(&dir(sub)).and_then(|raw| parse_events(raw).into_iter().last()) })
         .collect();
-    rows.sort_by(|a, b| a.id.cmp(&b.id));
-    Ok(rows)
+    Ok(BinPage { total, rows })
 }
 
 // --------------------------- show_workpiece ---------------------------
