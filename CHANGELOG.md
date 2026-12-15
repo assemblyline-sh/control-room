@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Built with Next.js 16.5.1, TypeScript 6 and the current JS packages (lib-ui 0.17.1 from
+  npm). CI and the release build run on Node 24. Nothing in the app changes for its users.
+- `@tauri-apps/api` and the dialog and shell plugins stay on the minor version of their Rust
+  crates (2.11, 2.7, 2.3): `tauri build` refuses mismatched minors. The unused JS package of
+  the fs plugin is removed; the Rust plugin stays.
+
 ## [0.6.1] - 2026-12-09
 
 ### Changed
