@@ -1,7 +1,7 @@
 // @ts-check
 "use client";
 
-import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
+import { DataTable } from "@alexjv89/lib-ui/primitives/data-table/data-table";
 import { openTerminal, showError } from "@/lib/tauri-api";
 import { CLICKABLE_ROWS, clickRowButton } from "@/lib/row-click";
 import { newTerminal } from "@/lib/resource-id";

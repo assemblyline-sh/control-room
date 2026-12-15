@@ -1,7 +1,7 @@
 // @ts-check
 "use client";
 
-import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
+import { DataTable } from "@alexjv89/lib-ui/primitives/data-table/data-table";
 import { useFactoriesOverview } from "@/views/factories-overview/useFactoriesOverview";
 import ViewLayout from "@/components/ViewLayout";
 

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
+import { DataTable } from "@alexjv89/lib-ui/primitives/data-table/data-table";
 import { fetchFile, openInFinder, openTerminal, openUrl, showError } from "@/lib/tauri-api";
 import { workpieceRequest } from "@/lib/clear-actions";
 import { newTerminal, STATIONS_DIR } from "@/lib/resource-id";

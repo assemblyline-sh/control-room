@@ -110,4 +110,4 @@ Per the [engineering standards](https://github.com/alexjv89/engineering-standard
 
 ## Conventions to NOT adopt
 
-- The orchestrator uses `@fob/lib-ui`, Radix, Sentry, etc. **control-room deliberately doesn't.** It's a single-window desktop app with a tiny UI; pulling in those deps would bloat the bundle and introduce SSR-coupled code that breaks static export. Keep dependencies minimal.
+- The orchestrator uses `@alexjv89/lib-ui`, Radix, Sentry, etc. **control-room deliberately doesn't.** It's a single-window desktop app with a tiny UI; pulling in those deps would bloat the bundle and introduce SSR-coupled code that breaks static export. Keep dependencies minimal.

@@ -6,7 +6,7 @@ const nextConfig = {
   images: { unoptimized: true },
   reactStrictMode: true,
   // lib-ui ships JSX source with extensionless imports.
-  transpilePackages: ['@fob/lib-ui'],
+  transpilePackages: ['@alexjv89/lib-ui'],
   // Pin the root: a lockfile further up (~/ec2code) would otherwise be picked.
   turbopack: { root: fileURLToPath(new URL('.', import.meta.url)) },
 };

@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
-/* @fob/lib-ui tables (DataTable). lib-ui's own globals.css is not imported: its
+/* @alexjv89/lib-ui tables (DataTable). lib-ui's own globals.css is not imported: its
    light/dark token sets would restyle the whole app. Its Tailwind classes are
    generated from its source and mapped onto this app's palette below. */
-@source "../../node_modules/@fob/lib-ui/src";
+@source "../../node_modules/@alexjv89/lib-ui/src";
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

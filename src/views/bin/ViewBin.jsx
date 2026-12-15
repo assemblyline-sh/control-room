@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { DataTable } from "@fob/lib-ui/primitives/data-table/data-table";
+import { DataTable } from "@alexjv89/lib-ui/primitives/data-table/data-table";
 import { clearActions } from "@/lib/clear-actions";
 import { plural } from "@/lib/format";
 import { CLICKABLE_ROWS, clickRowButton } from "@/lib/row-click";
