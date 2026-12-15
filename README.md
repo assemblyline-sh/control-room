@@ -37,7 +37,7 @@ npm run tauri:build   # installers in src-tauri/target/release/bundle/
 - [al-control reference](https://assemblyline.sh/docs/reference/al-control): the config file
   Control Room shares with al-control
 - For agents: [assemblyline.sh/llms.txt](https://assemblyline.sh/llms.txt)
-- How it works inside, and the rules every change follows: [CLAUDE.md](CLAUDE.md) and
+- How it works inside, and the rules every change follows:
   [`docs/architecture/`](docs/architecture/)
 
 ## Licence

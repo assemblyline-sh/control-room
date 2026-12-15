@@ -19,6 +19,27 @@ control-room's Failures and Housekeeping tabs do what `al-control workpieces err
 2. **Re-plan** (`clear_workpieces`) — reloads state and refuses the batch if any dir from JS isn't clearable *now* (moved, kept since, drained, gone, outside the station folders). JS input is never trusted.
 3. **Source** — the probe re-checks each dir before deleting any.
 
+`clear_workpieces` is the only delete. Every UI entry point opens `ClearDialog` through
+`useClear()` (`src/state/clear-context.jsx`). After a clear it bumps `src/state/data-epoch.js`,
+which marks every cached `useFetcher` entry stale. Keep the checks in step with al-control's
+`workpieces clear` and its decision 0005.
+
+## Retry: the only move
+
+`requeue_workpieces` is the only move. It takes a workpiece from a station's `failed` or `done`
+bin to **that same station's** `input`, flat at `input/<id>` (lib-factory reads input flat).
+Like clear, it has three layers:
+
+1. `canRetry` (`src/lib/retry.js`) decides the rail's drop target and menu items.
+2. The command resolves ids against fresh state. JavaScript sends ids, never paths.
+3. The probe's `requeue` checks again before it moves anything: a normalised path in
+   `failed` or `done`, a `pointer.json`, and `input/<id>` free.
+
+The move deletes `error.json` and `error.txt` and adds a `requeued` event to `log.jsonl`. A
+retry from `done` asks first. control-room starts no run: for an `auto_drain_enabled` station,
+the factory session's bin watcher sees the input and asks the Orchestrator for a run; any
+other station takes it on its next run.
+
 ## Deliberate differences
 
 - **No `-f` in the app.** The CLI requires a factory for `clear`; the app can clear a whole host because the dialog names every factory, bin and count, and the host is on the button.
