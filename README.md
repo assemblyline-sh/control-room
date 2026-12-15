@@ -21,14 +21,15 @@ Windows, the first run, and what to do when macOS or Windows blocks the app:
 
 ## Build from source
 
-Node.js 20+, a Rust toolchain and the
+Node.js (CI builds with 24), a Rust toolchain and the
 [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install
 npm run tauri:dev     # Next.js dev server and the native window
-npm run tauri:build   # installers in src-tauri/target/release/bundle/
 ```
+
+The other commands are the `scripts` in `package.json`.
 
 ## Docs
 
@@ -38,7 +39,7 @@ npm run tauri:build   # installers in src-tauri/target/release/bundle/
   Control Room shares with al-control
 - For agents: [assemblyline.sh/llms.txt](https://assemblyline.sh/llms.txt)
 - How it works inside, and the rules every change follows:
-  [`docs/architecture/`](docs/architecture/)
+  [`docs/architecture/`](https://github.com/assemblyline-sh/control-room/tree/main/docs/architecture)
 
 ## Licence
 
