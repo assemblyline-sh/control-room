@@ -9,8 +9,6 @@ const nextConfig = {
   transpilePackages: ['@alexjv89/lib-ui'],
   // Pin the root: a lockfile further up (~/ec2code) would otherwise be picked.
   turbopack: { root: fileURLToPath(new URL('.', import.meta.url)) },
-  // CLAUDE.md is the one agent file; stop `next dev` writing AGENTS.md.
-  agentRules: false,
 };
 
 export default nextConfig;
