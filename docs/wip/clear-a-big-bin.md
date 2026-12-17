@@ -2,7 +2,7 @@
 
 ## Status: IN PROGRESS (~90%): what's left is checking on the laptop
 ## Priority: P2: clearing a big bin seems to hang for over 30 minutes; `al-control workpieces clear` still works
-## Bet: none
+## Project: assembly-line
 
 Clearing `SM1/done` on `factory-ather-warranty` (258,856 workpieces) takes a long time to
 plan. After Delete is clicked, the dialog stays on "Deleting…" for over 30 minutes. The

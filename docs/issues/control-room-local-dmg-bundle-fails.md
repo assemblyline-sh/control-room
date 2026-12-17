@@ -2,7 +2,7 @@
 
 ## Status: OPEN
 ## Priority: P4: the `.app` builds and installs; CI's release build makes the `.dmg`
-## Bet: none
+## Project: assembly-line
 ## App: control-room
 
 ## Summary
