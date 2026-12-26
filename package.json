@@ -17,7 +17,7 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@alexjv89/lib-ui": "^0.17.1",
+    "@alexjv89/lib-ui": "^0.18.3",
     "@tauri-apps/api": "~2.11.1",
     "@tauri-apps/plugin-dialog": "~2.7.1",
     "@tauri-apps/plugin-shell": "~2.3.5",
