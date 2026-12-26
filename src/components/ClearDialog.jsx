@@ -7,6 +7,8 @@ import { skipReason } from "@/lib/clear-actions";
 import { formatDay, plural } from "@/lib/format";
 import { bumpDataEpoch } from "@/state/data-epoch";
 import { useTree } from "@/state/tree-context";
+import Table from "@alexjv89/lib-ui/components/Table";
+import { TableBody, TableCell, TableRow } from "@alexjv89/lib-ui/primitives/table";
 
 /**
  * @typedef {import("@/state/clear-context").ClearRequest} ClearRequest
@@ -149,23 +151,21 @@ export default function ClearDialog({ request, onClose }) {
         {plan && !outcome && (
           <>
             {rows.length > 0 && (
-              <div style={listStyle}>
-                <table style={tableStyle}>
-                  <tbody>
-                    {rows.map(({ factory, g }) => (
-                      <tr key={`${factory}/${g.station}/${g.bin}`}>
-                        <td style={tdStyle}>{factory}</td>
-                        <td style={tdMonoStyle}>
-                          {g.station}/{g.bin}
-                          {g.bin === "output" && <span style={mutedStyle}> (finished)</span>}
-                        </td>
-                        <td style={tdNumStyle}>{g.count.toLocaleString()}</td>
-                        <td style={tdMutedStyle}>{g.oldest ? `oldest ${formatDay(g.oldest)}` : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table variant="plain" containerClassName="mt-3 mb-2 max-h-[260px]">
+                <TableBody>
+                  {rows.map(({ factory, g }) => (
+                    <TableRow key={`${factory}/${g.station}/${g.bin}`}>
+                      <TableCell>{factory}</TableCell>
+                      <TableCell style={tdMonoStyle}>
+                        {g.station}/{g.bin}
+                        {g.bin === "output" && <span style={mutedStyle}> (finished)</span>}
+                      </TableCell>
+                      <TableCell style={tdNumStyle}>{g.count.toLocaleString()}</TableCell>
+                      <TableCell style={tdMutedStyle}>{g.oldest ? `oldest ${formatDay(g.oldest)}` : ""}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
             {request.expected !== undefined && request.expected !== total && (
               <p style={warnStyle}>
@@ -297,22 +297,13 @@ const okStyle = { margin: "8px 0", color: "#3fb950", fontSize: 13 };
 const warnStyle = { margin: "6px 0", color: "#e3b341", fontSize: 12 };
 
 /** @type {React.CSSProperties} */
-const listStyle = { maxHeight: 260, overflow: "auto", margin: "12px 0 8px", border: "1px solid var(--border)", borderRadius: 6 };
+const tdMonoStyle = { fontFamily: "ui-monospace, Menlo, monospace" };
 
 /** @type {React.CSSProperties} */
-const tableStyle = { width: "100%", borderCollapse: "collapse" };
+const tdNumStyle = { textAlign: "right", fontVariantNumeric: "tabular-nums" };
 
 /** @type {React.CSSProperties} */
-const tdStyle = { padding: "5px 10px", borderBottom: "1px solid var(--border)" };
-
-/** @type {React.CSSProperties} */
-const tdMonoStyle = { ...tdStyle, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12 };
-
-/** @type {React.CSSProperties} */
-const tdNumStyle = { ...tdStyle, textAlign: "right", fontVariantNumeric: "tabular-nums" };
-
-/** @type {React.CSSProperties} */
-const tdMutedStyle = { ...tdStyle, color: "var(--muted-foreground)", fontSize: 12, whiteSpace: "nowrap" };
+const tdMutedStyle = { color: "var(--muted-foreground)", whiteSpace: "nowrap" };
 
 /** @type {React.CSSProperties} */
 const filterRowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, margin: "8px 0", fontSize: 12 };

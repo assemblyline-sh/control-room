@@ -8,6 +8,8 @@ import { useConfig } from "@/state/config-context";
 import { useTabs } from "@/state/tabs-context";
 import ViewLayout from "@/components/ViewLayout";
 import { STATIONS_DIR } from "@/lib/resource-id";
+import Table from "@alexjv89/lib-ui/components/Table";
+import { TableBody, TableCell, TableRow } from "@alexjv89/lib-ui/primitives/table";
 
 /**
  * @typedef {import("@/lib/resource-id").ResourceId} ResourceId
@@ -231,29 +233,29 @@ export default function ViewFailures({ resource }) {
                         can&apos;t remove them. Inspect or remove them on the host.
                       </p>
                     )}
-                    <table style={tableStyle}>
-                      <tbody>
+                    <Table variant="plain" className="table-fixed" containerClassName="mb-2">
+                      <TableBody>
                         {shown.map((r) => (
-                          <tr key={`${r.factory}/${r.dir}`}>
-                            <td style={tdIdStyle}>
+                          <TableRow key={`${r.factory}/${r.dir}`}>
+                            <TableCell style={tdIdStyle}>
                               <button type="button" style={linkStyle} onClick={() => openRow(r)} title={r.orphan ? "Open its error file" : "Open the workpiece"}>
                                 {r.id}
                               </button>
-                            </td>
-                            <td style={tdStyle}>
+                            </TableCell>
+                            <TableCell style={tdStyle}>
                               <button type="button" style={linkStyle} onClick={() => openBin(r)} title="Open the failed bin">
                                 {factory ? r.station : `${r.factory}/${r.station}`}
                               </button>
-                            </td>
-                            <td style={tdWhenStyle}>{formatDateTime(r.failed_at)}</td>
-                            <td style={tdMessageStyle} title={r.message ?? "(no error.json)"}>
+                            </TableCell>
+                            <TableCell style={tdWhenStyle}>{formatDateTime(r.failed_at)}</TableCell>
+                            <TableCell style={tdMessageStyle} title={r.message ?? "(no error.json)"}>
                               {g.orphan ? `${r.key} — ` : ""}
                               {(r.message ?? "(no error.json)").split("\n")[0]}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                     {g.rows.length > FIRST_ROWS && !show_all.has(g.key) && (
                       <button type="button" style={linkStyle} onClick={() => toggle(show_all, set_show_all, g.key)}>
                         … {plural(g.rows.length - FIRST_ROWS, "more")} — show all
@@ -423,16 +425,13 @@ const groupWhereStyle = { color: "var(--muted-foreground)", fontSize: 12, overfl
 const groupWhenStyle = { color: "var(--muted-foreground)", fontSize: 12, textAlign: "right", whiteSpace: "nowrap" };
 
 /** @type {React.CSSProperties} */
-const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: 12, margin: "0 0 8px", tableLayout: "fixed" };
+const tdStyle = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
 /** @type {React.CSSProperties} */
-const tdStyle = { padding: "4px 8px", borderTop: "1px solid var(--border)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+const tdIdStyle = { ...tdStyle, width: "20%", fontFamily: "ui-monospace, Menlo, monospace" };
 
 /** @type {React.CSSProperties} */
-const tdIdStyle = { ...tdStyle, width: "28%", fontFamily: "ui-monospace, Menlo, monospace" };
-
-/** @type {React.CSSProperties} */
-const tdWhenStyle = { ...tdStyle, width: 150, color: "var(--muted-foreground)" };
+const tdWhenStyle = { ...tdStyle, width: 190, color: "var(--muted-foreground)" };
 
 /** @type {React.CSSProperties} */
 const tdMessageStyle = { ...tdStyle, width: "40%", color: "var(--muted-foreground)" };

@@ -9,6 +9,8 @@ import { useLineData } from "@/views/line/useLineData";
 import ContextMenu from "@/components/ContextMenu";
 import OrchestratorLink from "@/components/OrchestratorLink";
 import ViewLayout from "@/components/ViewLayout";
+import Table from "@alexjv89/lib-ui/components/Table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@alexjv89/lib-ui/primitives/table";
 
 /**
  * @typedef {import("@/lib/resource-id").ResourceId} ResourceId
@@ -87,38 +89,38 @@ export default function ViewLine({ resource }) {
     >
       {menu && <ContextMenu items={menu.items} x={menu.x} y={menu.y} onClose={() => set_menu(null)} />}
       {data && (
-        <table style={tableStyle}>
-          <thead>
-            <tr>
-              <th style={thStyle}>Station</th>
-              <th style={thStyle}>Name</th>
+        <Table variant="plain">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Station</TableHead>
+              <TableHead>Name</TableHead>
               {LIVE_BINS.map((b) => (
-                <th key={b} style={thNumStyle}>
+                <TableHead key={b} style={thNumStyle}>
                   {b}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.stations.map((row) => (
-              <tr key={row.station}>
-                <td style={tdLinkStyle} onClick={() => openStation(row.station)}>
+              <TableRow key={row.station}>
+                <TableCell style={tdLinkStyle} onClick={() => openStation(row.station)}>
                   {row.station}
                   {data.orchestrator && (
                     <OrchestratorLink href={`${data.orchestrator}/stations/${encodeURIComponent(row.station)}`} label={row.station} />
                   )}
                   {row.is_terminal && <span style={terminalBadgeStyle}>terminal</span>}
-                </td>
-                <td style={tdStyle} title={row.description ?? undefined}>
+                </TableCell>
+                <TableCell title={row.description ?? undefined}>
                   {row.name ?? ""}
-                </td>
+                </TableCell>
                 {LIVE_BINS.map((b) => {
                   const v = row[b];
                   if (v === null || v === undefined) {
                     return (
-                      <td key={b} style={tdMutedStyle}>
+                      <TableCell key={b} style={tdMutedStyle}>
                         —
-                      </td>
+                      </TableCell>
                     );
                   }
                   const actions = clearActions({
@@ -131,7 +133,7 @@ export default function ViewLine({ resource }) {
                     is_terminal: row.is_terminal,
                   });
                   return (
-                    <td
+                    <TableCell
                       key={b}
                       style={b === "failed" && v > 0 ? tdFailedStyle : tdNumLinkStyle}
                       onClick={() => openBin(row.station, b)}
@@ -146,51 +148,26 @@ export default function ViewLine({ resource }) {
                       }}
                     >
                       {b === "done" ? `(${v})` : v}
-                    </td>
+                    </TableCell>
                   );
                 })}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </ViewLayout>
   );
 }
 
 /** @type {React.CSSProperties} */
-const tableStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 13,
-};
+const thNumStyle = { textAlign: "right" };
 
 /** @type {React.CSSProperties} */
-const thStyle = {
-  textAlign: "left",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-  fontSize: 11,
-  letterSpacing: "0.06em",
-  color: "var(--muted-foreground)",
-  fontWeight: 500,
-};
-
-/** @type {React.CSSProperties} */
-const thNumStyle = { ...thStyle, textAlign: "right" };
-
-/** @type {React.CSSProperties} */
-const tdStyle = {
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-};
-
-/** @type {React.CSSProperties} */
-const tdLinkStyle = { ...tdStyle, color: "var(--accent)", cursor: "pointer" };
+const tdLinkStyle = { color: "var(--accent)", cursor: "pointer" };
 
 /** @type {React.CSSProperties} */
 const tdNumLinkStyle = {
-  ...tdStyle,
   textAlign: "right",
   fontVariantNumeric: "tabular-nums",
   cursor: "pointer",
@@ -214,7 +191,6 @@ const actionButtonStyle = {
 
 /** @type {React.CSSProperties} */
 const tdNumStyle = {
-  ...tdStyle,
   textAlign: "right",
   fontVariantNumeric: "tabular-nums",
 };

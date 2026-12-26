@@ -11,6 +11,8 @@ import { useClear } from "@/state/clear-context";
 import { useTabs } from "@/state/tabs-context";
 import { useSameErrorCount, useWorkpieceData } from "@/views/workpiece/useWorkpieceData";
 import ViewLayout from "@/components/ViewLayout";
+import Table from "@alexjv89/lib-ui/components/Table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@alexjv89/lib-ui/primitives/table";
 
 /**
  * @typedef {import("@/lib/resource-id").ResourceId} ResourceId
@@ -127,22 +129,22 @@ export default function ViewWorkpiece({ resource }) {
           {data.events.length === 0 ? (
             <p style={emptyStyle}>(no log.jsonl events)</p>
           ) : (
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>Time</th>
-                  <th style={thStyle}>Station</th>
-                  <th style={thStyle}>Event</th>
-                  <th style={thStyle}>Work record</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table variant="plain">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Station</TableHead>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Work record</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.events.map((ev, i) => (
-                  <tr key={`${ev.ts}-${i}`}>
-                    <td style={tdStyle}>{formatTs(ev.ts)}</td>
-                    <td style={tdMonoStyle}>{ev.station}</td>
-                    <td style={tdStyle}>{ev.event}</td>
-                    <td style={tdMonoStyle}>
+                  <TableRow key={`${ev.ts}-${i}`}>
+                    <TableCell>{formatTs(ev.ts)}</TableCell>
+                    <TableCell style={tdMonoStyle}>{ev.station}</TableCell>
+                    <TableCell>{ev.event}</TableCell>
+                    <TableCell style={tdMonoStyle}>
                       {!ev.wr ? (
                         <span style={mutedStyle}>—</span>
                       ) : ev.wr.startsWith("local-") ? (
@@ -161,11 +163,11 @@ export default function ViewWorkpiece({ resource }) {
                       ) : (
                         <span title="Start the factory session to link work records">{ev.wr}</span>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </>
       )}
@@ -351,34 +353,7 @@ const sectionTitleStyle = {
 };
 
 /** @type {React.CSSProperties} */
-const tableStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 13,
-};
-
-/** @type {React.CSSProperties} */
-const thStyle = {
-  textAlign: "left",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-  fontSize: 11,
-  letterSpacing: "0.06em",
-  color: "var(--muted-foreground)",
-  fontWeight: 500,
-};
-
-/** @type {React.CSSProperties} */
-const tdStyle = {
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-};
-
-/** @type {React.CSSProperties} */
-const tdMonoStyle = {
-  ...tdStyle,
-  fontFamily: "ui-monospace, Menlo, monospace",
-};
+const tdMonoStyle = { fontFamily: "ui-monospace, Menlo, monospace" };
 
 /** @type {React.CSSProperties} */
 const emptyStyle = {

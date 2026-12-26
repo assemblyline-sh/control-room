@@ -5,6 +5,8 @@ import { useMemo } from "react";
 import { factoryOrchestrator, listLines, openUrl } from "@/lib/tauri-api";
 import { useFetcher } from "@/lib/use-fetcher";
 import { useTabs } from "@/state/tabs-context";
+import Table from "@alexjv89/lib-ui/components/Table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@alexjv89/lib-ui/primitives/table";
 
 /**
  * Specialized renderer for `log.jsonl` files. Parses each line as a
@@ -61,20 +63,20 @@ export default function LogJsonlTable({ host, factory, content }) {
   }
 
   return (
-    <table style={tableStyle}>
-      <thead>
-        <tr>
-          <th style={thStyle}>Timestamp</th>
-          <th style={thStyle}>Station</th>
-          <th style={thStyle}>Work record</th>
-          <th style={thStyle}>Event</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table variant="plain">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Timestamp</TableHead>
+          <TableHead>Station</TableHead>
+          <TableHead>Work record</TableHead>
+          <TableHead>Event</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {events.map((e, i) => (
-          <tr key={`${e.ts}-${i}`}>
-            <td style={tdTsStyle}>{formatTs(e.ts)}</td>
-            <td style={tdMonoStyle}>
+          <TableRow key={`${e.ts}-${i}`}>
+            <TableCell style={tdTsStyle}>{formatTs(e.ts)}</TableCell>
+            <TableCell style={tdMonoStyle}>
               {e.station ? (
                 station_to_line.has(e.station) ? (
                   <button
@@ -90,8 +92,8 @@ export default function LogJsonlTable({ host, factory, content }) {
               ) : (
                 <span style={mutedStyle}>—</span>
               )}
-            </td>
-            <td style={tdMonoStyle}>
+            </TableCell>
+            <TableCell style={tdMonoStyle}>
               {e.wr ? (
                 orchestrator_base && !e.wr.startsWith("local-") ? (
                   <button
@@ -108,12 +110,12 @@ export default function LogJsonlTable({ host, factory, content }) {
               ) : (
                 <span style={mutedStyle}>—</span>
               )}
-            </td>
-            <td style={tdStyle}>{e.event ?? <span style={mutedStyle}>—</span>}</td>
-          </tr>
+            </TableCell>
+            <TableCell style={tdStyle}>{e.event ?? <span style={mutedStyle}>—</span>}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -155,29 +157,7 @@ function formatTs(ts) {
 }
 
 /** @type {React.CSSProperties} */
-const tableStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 13,
-};
-
-/** @type {React.CSSProperties} */
-const thStyle = {
-  textAlign: "left",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-  fontSize: 11,
-  letterSpacing: "0.06em",
-  color: "var(--muted-foreground)",
-  fontWeight: 500,
-};
-
-/** @type {React.CSSProperties} */
-const tdStyle = {
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--border)",
-  verticalAlign: "top",
-};
+const tdStyle = { verticalAlign: "top" };
 
 /** @type {React.CSSProperties} */
 const tdMonoStyle = {
